@@ -65,7 +65,7 @@ openssl genpkey -algorithm ML-KEM-768 -provparam ml-kem.output_formats=seed-only
 
 | Tool | Where to get it | Notes |
 |---|---|---|
-| OpenSSL 3.5+ | macOS: `brew install openssl@3` (installs the newest 3.x, 3.6.5 on 2026-12-03; 3.5 or newer works; `openssl@3.5` pins the LTS). Linux: Debian 13 (trixie) ships 3.5; on other distributions check `openssl version` | macOS `/usr/bin/openssl` is LibreSSL and has no ML-KEM or ML-DSA |
+| OpenSSL 3.5+ | macOS: `brew install openssl@3` (installs the newest 3.x, 3.6.5 on 2026-12-03; 3.5 or newer works). Linux: Debian 13 (trixie) ships 3.5; on other distributions check `openssl version` | macOS `/usr/bin/openssl` is LibreSSL and has no ML-KEM or ML-DSA |
 | Python 3.12+ | python.org, Homebrew, or your distribution | |
 | pyca/cryptography 51.0.0 | `pip install -r requirements.txt` | the wheel brings its own OpenSSL, so Python output matches the image |
 | OpenSSH 10.x | macOS: `brew install openssh`. Linux: your distribution | only `make ssh-demo` needs sshd |
