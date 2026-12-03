@@ -72,6 +72,8 @@ labs/s06/         labs 6.1 to 6.4 (ML-KEM in the CLI and Python, a hybrid by han
 labs/s07/         labs 7.1 to 7.4 (ML-DSA, a post-quantum test PKI, tokens, release signing) and exercise 7
 labs/s08/         labs 8.1 to 8.6 (hybrid TLS, post-quantum SSH, a CNSA 2.0-style profile)
 labs/s09/         labs 9.3 (Python), 9.6 (container images) and 9.8 (a hybrid-TLS proxy in front of Harbor Ledger)
+labs/s10/         labs 10.2 to 10.5: scanner image, Semgrep rules, scans, CBOM builder, agent-answer checker
+cbom/             Harbor Ledger's CBOM (CycloneDX 1.7), built by make lab-10.4
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -90,6 +92,7 @@ for you, the solution is on `sNN-solution`.
 | `s07` | Lab: signatures | ML-DSA-65 session tokens and release signing; labs 7.1 to 7.4; exercise 7 |
 | `s08` | Post-quantum on the wire | hybrid TLS (X25519MLKEM768) for the API and mTLS, OpenSSH's post-quantum default for admin SSH, labs 8.1 to 8.6, exercise 8 |
 | `s09` | Implement it in the systems you run today | labs 9.3, 9.6 and 9.8: Python's TLS and APIs, OpenSSL in container images, Harbor Ledger behind a hybrid-TLS nginx proxy with hybrid mTLS service to service; exercise 9 |
+| `s10` | Find your cryptography | the scanner image (`make build-s10`), labs 10.2 to 10.5, exercise 10, Harbor Ledger's CBOM in `cbom/` |
 
 ## Labs
 
@@ -128,6 +131,18 @@ At tag s07, `make lab-7.4` ends with "Not done yet" and an error, for the same r
 (exercise 7, `exercises/s07.md`). Check your work with `make check-s07`; the solution is on `s07-solution`.
 
 Exercise 8 is in `exercises/s08.md`. Check your work with `make check-s08`. At tag s08, `make lab-8.6` reports failing checks until you finish part B; that is expected.
+
+Section 10 needs a second image with the scanners: `make build-s10` (once, after `make build`). It builds
+`post-quantum-lab:2` on top of `post-quantum-lab:1`; the other labs keep using `:1`.
+
+| Lab | Command | What it does |
+|---|---|---|
+| 10.2 | `make lab-10.2` | Semgrep with the rules in `labs/s10/rules/` over the code, configuration and scripts, compared with the `CRYPTO:` markers; then the crypto libraries inside the installed packages |
+| 10.3 | `make lab-10.3` | starts Harbor Ledger on a Docker network; sslyze, testssl.sh and nmap scan the public API from the network and the internal payments service (mTLS, with the API's client certificate) from inside; then CBOMkit-theia scans `state/pki` and `state/keys` |
+| 10.4 | `make lab-10.4` | builds `cbom/harbor-ledger.cdx.json` (CycloneDX 1.7) from the scans and `labs/s10/manual-assets.toml`, and validates it |
+| 10.5 | `make lab-10.5` | checks a coding agent's list of cryptography (`labs/s10/agent/`) against the code and the scans |
+
+Exercise 10 is in `exercises/s10.md`. Check your work with `make check-s10`.
 
 ## Without Docker (best effort)
 

@@ -1,0 +1,209 @@
+# Semgrep rules: where Harbor Ledger uses cryptography (lecture 10.2).
+#
+# Each rule finds one kind of cryptographic call or setting. `metadata.cbom` says what the finding becomes in the
+# CBOM (labs/s10/build_cbom.py): the CycloneDX asset type ("none": a finding only) and the algorithm properties.
+# The message starts with the asset's name, then a colon: "RSA-$BITS: ..." becomes "RSA-3072" in the CBOM.
+#
+# These rules are written for this course and this codebase. They are a start for your own, not a complete set.
+
+rules:
+  # ---------------------------------------------------------------- pyca/cryptography: keys
+  - id: pyca-rsa-key
+    languages: [python]
+    severity: WARNING
+    message: "RSA-$BITS: key pair generated (public-key, quantum-vulnerable)"
+    pattern: rsa.generate_private_key(public_exponent=$E, key_size=$BITS)
+    metadata:
+      cbom: {asset: related-crypto-material, type: private-key, family: RSA}
+
+  - id: pyca-ec-key
+    languages: [python]
+    severity: WARNING
+    message: "EC $CURVE: key pair generated (public-key, quantum-vulnerable)"
+    pattern: ec.generate_private_key(ec.$CURVE())
+    metadata:
+      cbom: {asset: related-crypto-material, type: private-key, family: ECDSA}
+
+  - id: pyca-mlkem-key
+    languages: [python]
+    severity: INFO
+    message: "ML-KEM-$N: key pair generated (post-quantum key encapsulation)"
+    patterns:
+      - pattern: $CLS.generate()
+      - metavariable-regex:
+          metavariable: $CLS
+          regex: ^MLKEM(?<N>\d+)PrivateKey$
+    metadata:
+      cbom: {asset: algorithm, primitive: kem, family: ML-KEM, functions: [keygen, encapsulate, decapsulate]}
+
+  - id: pyca-mldsa-key
+    languages: [python]
+    severity: INFO
+    message: "ML-DSA-$N: key pair generated (post-quantum signature)"
+    patterns:
+      - pattern: $CLS.generate()
+      - metavariable-regex:
+          metavariable: $CLS
+          regex: ^MLDSA(?<N>\d+)PrivateKey$
+    metadata:
+      cbom: {asset: algorithm, primitive: signature, family: ML-DSA, functions: [keygen, sign, verify]}
+
+  - id: pyca-unencrypted-private-key
+    languages: [python]
+    severity: INFO
+    message: "Unencrypted private key: written to disk without a password"
+    pattern: serialization.NoEncryption()
+    metadata:
+      cbom: {asset: none}
+
+  # ---------------------------------------------------------------- pyca/cryptography: algorithms
+  - id: pyca-rsa-oaep
+    languages: [python]
+    severity: WARNING
+    message: "RSA-OAEP: encryption with a public key (quantum-vulnerable)"
+    pattern: padding.OAEP(...)
+    metadata:
+      cbom: {asset: algorithm, primitive: pke, family: RSAES-OAEP, padding: oaep, functions: [encrypt, decrypt], quantum: 0}
+
+  - id: pyca-rsa-pss
+    languages: [python]
+    severity: WARNING
+    message: "RSA-PSS: signature (quantum-vulnerable)"
+    pattern: padding.PSS(...)
+    metadata:
+      cbom: {asset: algorithm, primitive: signature, family: RSASSA-PSS, functions: [sign, verify], quantum: 0}
+
+  - id: pyca-ecdsa
+    languages: [python]
+    severity: WARNING
+    message: "ECDSA-$HASH: signature (quantum-vulnerable)"
+    pattern: ec.ECDSA(hashes.$HASH())
+    metadata:
+      cbom: {asset: algorithm, primitive: signature, family: ECDSA, functions: [sign, verify], quantum: 0}
+
+  - id: pyca-x509-sign
+    languages: [python]
+    severity: WARNING
+    message: "X.509 signature: certificate signed with the CA's key (quantum-vulnerable if RSA or EC)"
+    patterns:
+      - pattern: $BUILDER.sign($KEY, $HASH())
+      - metavariable-pattern:
+          metavariable: $BUILDER
+          pattern: <... x509.CertificateBuilder() ...>
+    metadata:
+      cbom: {asset: none}  # the certificates themselves go into the CBOM (make lab-10.4 reads state/pki)
+
+  - id: pyca-aes-gcm
+    languages: [python]
+    severity: INFO
+    message: "AES-GCM: authenticated encryption"
+    pattern-either:
+      - pattern: AESGCM($KEY)
+      - pattern: AESGCM.generate_key(...)
+    metadata:
+      cbom: {asset: algorithm, primitive: ae, family: AES, mode: gcm, functions: [encrypt, decrypt]}
+
+  # ---------------------------------------------------------------- Python standard library
+  - id: pyca-hkdf
+    languages: [python]
+    severity: INFO
+    message: "HKDF-$H: key derivation"
+    pattern: HKDF(algorithm=hashes.$H(), ...)
+    metadata:
+      cbom: {asset: algorithm, primitive: kdf, family: HKDF, functions: [keyderive]}
+
+  - id: pyca-aes-key-wrap
+    languages: [python]
+    severity: INFO
+    message: "AES-KW: AES key wrap"
+    pattern-either:
+      - pattern: aes_key_wrap(...)
+      - pattern: aes_key_unwrap(...)
+    metadata:
+      cbom: {asset: algorithm, primitive: key-wrap, family: AES, functions: [encrypt, decrypt]}
+
+  # ---------------------------------------------------------------- Python standard library (hashes, secrets, TLS)
+  - id: stdlib-hash
+    languages: [python]
+    severity: INFO
+    message: "$H: hash function"
+    patterns:
+      - pattern: hashlib.$H
+      - metavariable-regex:
+          metavariable: $H
+          regex: ^(sha224|sha256|sha384|sha512)$
+    metadata:
+      cbom: {asset: algorithm, primitive: hash, family: SHA-2, functions: [digest]}
+
+  - id: stdlib-random-secret
+    languages: [python]
+    severity: INFO
+    message: "Random secret: from the secrets module"
+    pattern-either:
+      - pattern: secrets.token_hex(...)
+      - pattern: secrets.token_bytes(...)
+    metadata:
+      cbom: {asset: related-crypto-material, type: secret-key}
+
+  - id: stdlib-tls-context
+    languages: [python]
+    severity: INFO
+    message: "TLS: context from Python's ssl module (OpenSSL supplies the defaults)"
+    pattern: ssl.create_default_context(...)
+    metadata:
+      cbom: {asset: protocol, type: tls}
+
+  - id: stdlib-tls-group
+    languages: [python]
+    severity: WARNING
+    message: "TLS group setting: $GROUP, follow the variable"
+    pattern-either:
+      - pattern: $CTX.set_ecdh_curve($GROUP)
+      - pattern: set_groups($CTX, $GROUP)
+    metadata:
+      cbom: {asset: none}
+
+  - id: stdlib-tls-group-value
+    languages: [python]
+    severity: WARNING
+    message: "TLS group $VALUE: the key-exchange groups in $NAME (quantum-vulnerable unless MLKEM)"
+    patterns:
+      - pattern: $NAME = "$VALUE"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(group|curve).*
+    metadata:
+      cbom: {asset: algorithm, primitive: key-agree, family: ECDH, functions: [keygen]}
+
+  - id: stdlib-tls-min-version
+    languages: [python]
+    severity: INFO
+    message: "TLS version: minimum version set"
+    pattern: $CTX.minimum_version = $V
+    metadata:
+      cbom: {asset: none}
+
+  # ---------------------------------------------------------------- configuration and scripts
+  - id: ssh-host-key-algorithms
+    languages: [generic]
+    severity: WARNING
+    message: "SSH key$...ALGS: in the SSH configuration (quantum-vulnerable)"
+    paths:
+      include: ["**/sshd_config", "**/ssh_config"]
+    options:
+      generic_ellipsis_max_span: 0
+    pattern-either:
+      - pattern: HostKeyAlgorithms $...ALGS
+      - pattern: PubkeyAcceptedAlgorithms $...ALGS
+    metadata:
+      cbom: {asset: algorithm, primitive: signature, family: EdDSA, functions: [sign, verify], quantum: 0}
+
+  - id: ssh-keygen-type
+    languages: [generic]
+    severity: WARNING
+    message: "SSH $TYPE key: created by ssh-keygen (quantum-vulnerable)"
+    paths:
+      include: ["*.sh"]
+    pattern: ssh-keygen ... -t $TYPE
+    metadata:
+      cbom: {asset: related-crypto-material, type: private-key, family: EdDSA}

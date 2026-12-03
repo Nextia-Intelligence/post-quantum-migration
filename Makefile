@@ -4,13 +4,20 @@
 # same on every machine. Add LOCAL=1 to run on your own machine instead (best effort, see README).
 
 IMAGE ?= post-quantum-lab:1
+# Section 10 (find your cryptography) adds the scanners in a second image built on top of the first.
+IMAGE_S10 ?= post-quantum-lab:2
+THEIA     ?= ghcr.io/cbomkit/cbomkit-theia:1.1.2
 TTY   := $(shell [ -t 0 ] && echo -it)
+# Lab 10.5 checks your agent's answer if you saved one, otherwise the example answer.
+ANSWER ?= $(if $(wildcard labs/s10/agent/answer.md),labs/s10/agent/answer.md,labs/s10/agent/answer.example.md)
 
 ifeq ($(LOCAL),1)
   LAB =
   LAB_PORTS =
+  LAB10 =
 else
   LAB       = docker run --rm $(TTY) --name pq-lab-$@ -v "$(CURDIR)":/lab -w /lab $(IMAGE)
+  LAB10     = docker run --rm $(TTY) --name pq-lab-$@ -v "$(CURDIR)":/lab -w /lab $(IMAGE_S10)
   LAB_PORTS = docker run --rm $(TTY) --name pq-lab-$@ -v "$(CURDIR)":/lab -w /lab \
               -p 127.0.0.1:8443:8443 $(IMAGE)
 endif
@@ -19,7 +26,8 @@ endif
         lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06 \
         lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07 \
         lab-8.1 lab-8.2 lab-8.3 lab-8.4 lab-8.5 lab-8.6 check-s08 \
-        lab-9.3 lab-9.6 lab-9.8 check-s09
+        lab-9.3 lab-9.6 lab-9.8 check-s09 \
+        build-s10 lab-10.2 lab-10.3 lab-10.4 lab-10.5 check-s10
 
 help:
 	@echo "make build       build the lab image (once, a few minutes)"
@@ -56,6 +64,13 @@ help:
 	@echo "make lab-9.6     which OpenSSL is inside a container image, and which groups it offers (needs Docker)"
 	@echo "make lab-9.8     Harbor Ledger behind a hybrid-TLS proxy (nginx), and hybrid mTLS service to service (needs Docker)"
 	@echo "make check-s09   check your answers and proxy config for exercise 9"
+	@echo ""
+	@echo "make build-s10   build the scanner image post-quantum-lab:2 (once, after make build)"
+	@echo "make lab-10.2    scan the code, configuration and dependencies (Semgrep, crypto inside packages)"
+	@echo "make lab-10.3    scan the endpoints (sslyze, testssl.sh, nmap) and the key files (CBOMkit-theia)"
+	@echo "make lab-10.4    build the CBOM (CycloneDX 1.7) from the scans and validate it"
+	@echo "make lab-10.5    check a coding agent's list of cryptography against the code and the scans"
+	@echo "make check-s10   check your answers, rules and CBOM for exercise 10"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -159,6 +174,24 @@ lab-9.8:
 
 check-s09:
 	$(LAB) python3 -m pytest -q exercises/check_s09.py
+
+build-s10:
+	docker build -t $(IMAGE_S10) --build-arg BASE_IMAGE=$(IMAGE) -f labs/s10/Dockerfile labs/s10
+
+lab-10.2:
+	$(LAB10) bash -c "python3 labs/s10/scan_code.py && echo && python3 labs/s10/scan_deps.py"
+
+lab-10.3:
+	IMAGE=$(IMAGE) IMAGE_S10=$(IMAGE_S10) THEIA=$(THEIA) bash labs/s10/endpoint_lab.sh
+
+lab-10.4:
+	$(LAB10) python3 labs/s10/build_cbom.py
+
+lab-10.5:
+	$(LAB10) python3 labs/s10/verify_claims.py $(ANSWER)
+
+check-s10:
+	$(LAB10) python3 -m pytest -q exercises/check_s10.py
 
 shell:
 	$(LAB) bash
