@@ -27,8 +27,8 @@ def cmd_serve(args):
     api, payments = services.start(args.port, args.payments_port)
     print(f"payments service (mTLS)  https://{pki.PAYMENTS_HOST}:{payments.server_address[1]}  (127.0.0.1)")
     print(f"public API               https://{pki.API_HOST}:{api.server_address[1]}  (all interfaces)")
-    print("Ctrl+C to stop. SIGHUP reloads the API certificate (kill -HUP <pid>).", flush=True)
-    signal.signal(signal.SIGHUP, lambda *_: services.reload_api_certificate(api))
+    print("Ctrl+C to stop. SIGHUP reloads the API certificate and the rollout flag (kill -HUP <pid>).", flush=True)
+    signal.signal(signal.SIGHUP, lambda *_: services.reload_api(api))
     try:
         while True:
             time.sleep(3600)

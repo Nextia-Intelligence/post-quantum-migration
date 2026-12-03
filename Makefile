@@ -28,7 +28,8 @@ endif
         lab-8.1 lab-8.2 lab-8.3 lab-8.4 lab-8.5 lab-8.6 check-s08 \
         lab-9.3 lab-9.6 lab-9.8 check-s09 \
         build-s10 lab-10.2 lab-10.3 lab-10.4 lab-10.5 check-s10 \
-        crypto-check lab-11.1 lab-11.2 lab-11.3 lab-11.4 check-s11
+        crypto-check lab-11.1 lab-11.2 lab-11.3 lab-11.4 check-s11 \
+        deps-check lab-12.1 lab-12.2 lab-12.3 check-s12
 
 help:
 	@echo "make build       build the lab image (once, a few minutes)"
@@ -79,6 +80,12 @@ help:
 	@echo "make lab-11.3    the crypto check passing, failing on two weak changes, and failing when an entry expires"
 	@echo "make lab-11.4    rotate the token key, the API certificate and the SSH host key without downtime"
 	@echo "make check-s11   check your answers and your SSH key-exchange rule for exercise 11"
+	@echo ""
+	@echo "make deps-check  fail when a library or tool Harbor Ledger needs is too old (config/crypto-deps.toml)"
+	@echo "make lab-12.1    the work that is left, ordered by data lifetime, exposure and effort"
+	@echo "make lab-12.2    the dependency check in the lab image and in an older base image (needs Docker)"
+	@echo "make lab-12.3    roll out a TLS group change behind a flag, measure it from the log, roll it back"
+	@echo "make check-s12   check your answers and your rollout verdict for exercise 12"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -218,6 +225,22 @@ lab-11.4:
 
 check-s11:
 	$(LAB) python3 -m pytest -q exercises/check_s11.py
+
+deps-check:
+	$(LAB) python3 scripts/deps_check.py
+
+lab-12.1:
+	$(LAB) python3 labs/s12/backlog/backlog.py
+
+# lab-12.2 runs the check in two images, so it runs on your machine and calls Docker itself.
+lab-12.2:
+	IMAGE=$(IMAGE) bash labs/s12/deps/run.sh
+
+lab-12.3:
+	$(LAB) bash labs/s12/rollout/rollout.sh
+
+check-s12:
+	$(LAB) python3 -m pytest -q exercises/check_s12.py
 
 shell:
 	$(LAB) bash

@@ -4,7 +4,7 @@
 
 Two checks, against config/crypto-rules.toml:
 1. Policy settings: every value in config/crypto-policy.toml must be allowed for that setting, or be covered by a
-   legacy entry that has not expired.
+   legacy entry that has not expired. The value of a rollout flag ([rollout], section 12.3) too, even while it is off.
 2. Code and configuration: a list of patterns finds algorithms named in the code (comments and docstrings are
    skipped), in ssh/ and in the scripts. Outside the registry (crypto_policy.py), every quantum-vulnerable or weak
    algorithm needs a legacy entry for that file. A forbidden one (SHA-1, MD5, ...) always fails.
@@ -162,23 +162,35 @@ def run(root: Path, policy_path: Path, rules_path: Path, today: dt.date) -> Repo
             r.legacy_used.add(entry["id"])
             r.add("legacy", what, f"{entry['id']}, until {entry['expires']}")
 
+    def check_value(setting: str, v, what: str) -> None:
+        ok_values = allowed.get(setting, [])
+        if v in forbidden:
+            r.add("FAIL", what, "forbidden everywhere")
+        elif v in ok_values:
+            r.add("ok", what)
+        else:
+            entry, expired = covering(FAMILIES.get(v, [str(v)]), setting=f"{setting}={v}")
+            if entry is None:
+                r.add("FAIL", what, f"not allowed; allowed: {', '.join(x for x in ok_values if x) or '(none)'}")
+            else:
+                judge(what, FAMILIES.get(v, [str(v)]), entry, expired)
+
     # 1. Policy settings.
     r.lines.append("Policy settings")
-    for setting, ok_values in allowed.items():
+    for setting in allowed:
         section, key = setting.split(".")
         value = policy.get(section, {}).get(key)
         for v in value if isinstance(value, list) else [value]:
-            what = f"{setting} = {v}" if v != "" else f"{setting} = (none)"
-            if v in forbidden:
-                r.add("FAIL", what, "forbidden everywhere")
-            elif v in ok_values:
-                r.add("ok", what)
-            else:
-                entry, expired = covering(FAMILIES.get(v, [str(v)]), setting=f"{setting}={v}")
-                if entry is None:
-                    r.add("FAIL", what, f"not allowed; allowed: {', '.join(x for x in ok_values if x) or '(none)'}")
-                else:
-                    judge(what, FAMILIES.get(v, [str(v)]), entry, expired)
+            check_value(setting, v, f"{setting} = {v}" if v != "" else f"{setting} = (none)")
+    # A rollout flag (section 12.3) is checked like the setting it changes, even while it is off: turning it on
+    # is a one-line change that should not skip the review.
+    flag = policy.get("rollout")
+    if flag:
+        if flag.get("setting") not in allowed:
+            r.add("FAIL", f"rollout.setting = {flag.get('setting')}", "not a setting in [allowed]")
+        else:
+            for v in flag.get("value", []):
+                check_value(flag["setting"], v, f"rollout {flag['setting']} = {v}")
 
     # 2. Code and configuration, grouped by file and family.
     r.lines.append("Code and configuration")

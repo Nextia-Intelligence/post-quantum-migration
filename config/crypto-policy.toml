@@ -31,3 +31,12 @@ read = ["harbor-backup-v2", "harbor-backup-v1"]   # v1 (AES-128-GCM, RSA-OAEP): 
 [webhooks]
 mac = "HMAC-SHA256"
 secret_bytes = 32
+
+# A change rolled out behind a flag (section 12.3). New API connections get `value` for `setting` on `percent` of
+# them (the canary); the rest keep the value above. percent = 0 turns the flag off: that is the rollback.
+# A running `harbor serve` re-reads this section on SIGHUP (kill -HUP <pid>), so a rollback needs no restart.
+# `make crypto-check` checks `value` like any other setting, even while percent is 0.
+[rollout]
+setting = "tls.groups"            # what the flag changes (the only setting a flag can change today)
+value = ["X25519MLKEM768"]        # the change under test: post-quantum only, no X25519 fallback
+percent = 0                       # share of new API connections that get it; 0 = off

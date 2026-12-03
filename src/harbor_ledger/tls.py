@@ -26,17 +26,17 @@ MIN_TLS_VERSION = crypto_policy.tls_min_version()
 KEY_EXCHANGE_GROUPS = crypto_policy.tls_groups()
 
 
-def _base(purpose: ssl.Purpose) -> ssl.SSLContext:
+def _base(purpose: ssl.Purpose, groups: str | None = None) -> ssl.SSLContext:
     ctx = ssl.create_default_context(purpose)
     ctx.minimum_version = MIN_TLS_VERSION
-    set_groups(ctx, KEY_EXCHANGE_GROUPS)
+    set_groups(ctx, groups or KEY_EXCHANGE_GROUPS)
     return ctx
 
 
-def api_server(p: pki.Paths | None = None) -> ssl.SSLContext:
-    """The public HTTPS endpoint, api.harborledger.example."""
+def api_server(p: pki.Paths | None = None, groups: str | None = None) -> ssl.SSLContext:
+    """The public HTTPS endpoint, api.harborledger.example. groups: another group list, for a canary (section 12.3)."""
     p = p or pki.paths()
-    ctx = _base(ssl.Purpose.CLIENT_AUTH)
+    ctx = _base(ssl.Purpose.CLIENT_AUTH, groups)
     ctx.load_cert_chain(p.api_server_cert, p.api_server_key)
     return ctx
 
