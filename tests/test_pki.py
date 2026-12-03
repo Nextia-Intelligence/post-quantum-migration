@@ -28,7 +28,7 @@ def test_internal_chain_is_rsa_2048(lab_keys):
 
 
 def test_private_keys_are_not_world_readable(lab_keys):
-    for path in (lab_keys.api_server_key, lab_keys.release_key, lab_keys.backup_key):
+    for path in (lab_keys.api_server_key, lab_keys.release_key, lab_keys.backup_key, lab_keys.backup_kem_key):
         assert path.stat().st_mode & 0o077 == 0
 
 

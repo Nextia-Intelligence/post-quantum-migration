@@ -16,7 +16,7 @@ else
 endif
 
 .PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image \
-        lab-3.6 lab-3.7 check-s03 lab-5.9
+        lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06
 
 help:
 	@echo "make build       build the lab image (once, about 2 minutes)"
@@ -32,6 +32,11 @@ help:
 	@echo "make lab-3.7     hash, MAC, encrypt, sign and verify (OpenSSL CLI, then your Python)"
 	@echo "make check-s03   check your answers and code for exercise 3"
 	@echo "make lab-5.9     key, ciphertext and signature sizes, and openssl speed on your machine"
+	@echo "make lab-6.1     ML-KEM-768 with the OpenSSL command line"
+	@echo "make lab-6.2     ML-KEM-768 in Python, and together with the CLI"
+	@echo "make lab-6.3     a hybrid key exchange by hand, laid out like X25519MLKEM768 (teaching demo)"
+	@echo "make lab-6.4     Harbor Ledger's backups: old (RSA) and new (ML-KEM), restore and upgrade"
+	@echo "make check-s06   check your answers and code for exercise 6"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -71,6 +76,21 @@ check-s03:
 
 lab-5.9:
 	$(LAB) python3 labs/s05/sizes_speed.py
+
+lab-6.1:
+	$(LAB) bash labs/s06/mlkem-cli/mlkem_cli.sh
+
+lab-6.2:
+	$(LAB) python3 labs/s06/mlkem-python/mlkem_python.py
+
+lab-6.3:
+	$(LAB) python3 labs/s06/hybrid/hybrid_demo.py
+
+lab-6.4:
+	$(LAB) bash labs/s06/backup-migration/migrate.sh
+
+check-s06:
+	$(LAB) python3 -m pytest -q exercises/check_s06.py
 
 shell:
 	$(LAB) bash

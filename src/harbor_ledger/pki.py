@@ -5,7 +5,7 @@ Cryptography in this file:
 - Internal (service-to-service) chain for mTLS: RSA-2048 keys, signed with RSA PKCS#1 v1.5 SHA-256.
 - JWT signing key: ECDSA P-256 (ES256).
 - Release signing key: RSA-3072.
-- Backup key-wrapping key: RSA-2048.
+- Backup key-wrapping key: ML-KEM-768 (section 6). The old RSA-2048 key is kept, only to restore old backups.
 - Webhook secret: 32 random bytes per partner.
 
 `harbor setup` writes everything to state/ (never committed). Keys are not encrypted on disk:
@@ -23,6 +23,7 @@ from pathlib import Path
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM768PrivateKey
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from . import state_dir
@@ -52,7 +53,12 @@ def new_release_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=3072)
 
 
-# CRYPTO: backup key-wrapping key
+# CRYPTO: backup key-wrapping key (ML-KEM-768, saved in the seed form that OpenSSL and pyca both read)
+def new_backup_kem_key():
+    return MLKEM768PrivateKey.generate()
+
+
+# CRYPTO: legacy backup key-wrapping key (RSA-2048): kept only to restore backups made before section 6
 def new_backup_wrap_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -91,6 +97,8 @@ class Paths:
             "release_pub": "keys/release-rsa3072.pub",
             "backup_key": "keys/backup-wrap-rsa2048.key",
             "backup_pub": "keys/backup-wrap-rsa2048.pub",
+            "backup_kem_key": "keys/backup-wrap-mlkem768.key",
+            "backup_kem_pub": "keys/backup-wrap-mlkem768.pub",
         }
         if name in files:
             return self.root / files[name]
@@ -169,9 +177,11 @@ def _leaf(common_name: str, key, ca_cert, ca_key, *, dns: list[str], server: boo
 
 
 def setup(root: Path | None = None, *, force: bool = False) -> Paths:
-    """Create the test PKI and all keys. Does nothing if they exist, unless force=True."""
+    """Create the test PKI and all keys. Keeps existing ones, unless force=True; adds keys that are missing (for
+    example the ML-KEM backup key in a state/ folder made before section 6)."""
     p = paths(root)
     if p.api_server_cert.exists() and not force:
+        _application_keys(p, only_missing=True)
         return p
     p.pki.mkdir(parents=True, exist_ok=True)
     p.keys.mkdir(parents=True, exist_ok=True)
@@ -198,21 +208,27 @@ def setup(root: Path | None = None, *, force: bool = False) -> Paths:
     _write_cert(p.api_client_cert, cli_cert)
     _write_key(p.api_client_key, cli_key)
 
-    # Application keys
-    for key_path, pub_path, make in (
-        (p.jwt_key, p.jwt_pub, new_jwt_key),
-        (p.release_key, p.release_pub, new_release_key),
-        (p.backup_key, p.backup_pub, new_backup_wrap_key),
-    ):
-        key = make()
-        _write_key(key_path, key)
-        _write_pub(pub_path, key)
+    _application_keys(p)
 
     for partner in PARTNERS:
         secret_path = p.webhook_secret(partner)
         secret_path.write_text(secrets.token_hex(WEBHOOK_SECRET_BYTES) + "\n")
         secret_path.chmod(0o600)
     return p
+
+
+def _application_keys(p: Paths, only_missing: bool = False) -> None:
+    for key_path, pub_path, make in (
+        (p.jwt_key, p.jwt_pub, new_jwt_key),
+        (p.release_key, p.release_pub, new_release_key),
+        (p.backup_key, p.backup_pub, new_backup_wrap_key),
+        (p.backup_kem_key, p.backup_kem_pub, new_backup_kem_key),
+    ):
+        if only_missing and key_path.exists():
+            continue
+        key = make()
+        _write_key(key_path, key)
+        _write_pub(pub_path, key)
 
 
 def load_private_key(path: Path):

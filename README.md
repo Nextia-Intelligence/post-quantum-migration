@@ -4,8 +4,8 @@ The code for the course *Post-Quantum Cryptography for Developers*. Harbor Ledge
 service. It keeps invoices and payment records for ten years, so anything recorded from its traffic or
 backups today must stay secret long after a large quantum computer could exist.
 
-In this repository Harbor Ledger starts with classical cryptography everywhere. During the course you
-find each use, rank it, and move it to post-quantum or hybrid algorithms.
+Harbor Ledger starts with classical cryptography everywhere (tag `s00`). During the course you find each use,
+rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM.
 
 All companies, people and domains in this project are fictional.
 
@@ -46,7 +46,7 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 | Service to service | mTLS to the payments service, RSA-2048 certificates | `tls.py`, `pki.py`, `services.py` |
 | Session tokens | JWT signed with ES256 (ECDSA P-256) | `tokens.py` |
 | Release signing | RSA-3072, PSS, SHA-256 | `releases.py` |
-| Backups | AES-128-GCM, data key wrapped with RSA-2048 OAEP | `backups.py` |
+| Backups | AES-256-GCM, data key wrapped with ML-KEM-768 (HKDF-SHA256, AES key wrap); old RSA-OAEP backups still restore | `backups.py` |
 | Partner webhooks | HMAC-SHA256 | `webhooks.py` |
 | Admin access | SSH, ed25519 keys, curve25519-sha256 key exchange | `ssh/sshd_config`, `ssh/ssh_config` |
 
@@ -68,6 +68,7 @@ scripts/          what the make targets run
 labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
 labs/s03/         lab 3.6 (tls-handshake) and lab 3.7 (crypto-basics)
 labs/s05/         lab 5.9 (sizes and speed)
+labs/s06/         labs 6.1 to 6.4 (ML-KEM in the CLI and Python, a hybrid by hand, the backup migration)
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -82,6 +83,7 @@ for you, the solution is on `sNN-solution`.
 | `s00` | Welcome | the lab image and Harbor Ledger, before the migration |
 | `s03` | How modern cryptography works | lab 3.6 (read a TLS 1.3 handshake), lab 3.7 (encrypt, hash, sign, verify), exercise 3 |
 | `s05` | The new algorithms | lab 5.9 (sizes and speed of classical and post-quantum algorithms) |
+| `s06` | Lab: key encapsulation | labs 6.1 to 6.4; backups move to ML-KEM-768 and AES-256-GCM; exercise 6 |
 
 ## Labs
 
@@ -90,10 +92,15 @@ for you, the solution is on `sNN-solution`.
 | 3.6 | `make lab-3.6` | records one HTTPS request to Harbor Ledger and prints the TLS 1.3 handshake message by message; the capture and key log are in `state/captures/` for Wireshark |
 | 3.7 | `make lab-3.7` | the OpenSSL command line (hash, HMAC, AES, ECDSA, Ed25519, certificates), then your Python code |
 | 5.9 | `make lab-5.9` | public key, ciphertext and signature sizes for X25519, ML-KEM-768, ECDSA P-256, Ed25519, ML-DSA-65 and SLH-DSA, then `openssl speed` for each; speeds depend on your machine (`python3 labs/s05/sizes_speed.py --seconds 3` for steadier numbers) |
+| 6.1 | `make lab-6.1` | ML-KEM-768 with the OpenSSL CLI: key pair, encapsulate, decapsulate, what each file is, a changed ciphertext, and the private key format pyca cannot read (`-provparam ml-kem.output_formats=seed-only`) |
+| 6.2 | `make lab-6.2` | ML-KEM-768 in Python (pyca/cryptography): the API, the 64-byte seed, and keys and ciphertexts swapped with the CLI |
+| 6.3 | `make lab-6.3` | a hybrid key exchange by hand with the byte layout of X25519MLKEM768 and a small HKDF combiner (a teaching demo, not TLS) |
+| 6.4 | `make lab-6.4` | Harbor Ledger's backups after the migration: an old v1 (RSA) and a new v2 (ML-KEM) backup, restored, and the old one upgraded |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
-Exercise 3 is in `exercises/s03.md`. Check your work with `make check-s03`.
+Exercise 3 is in `exercises/s03.md`, exercise 6 in `exercises/s06.md`. Check your work with `make check-s03` and
+`make check-s06`.
 
 ## Without Docker (best effort)
 

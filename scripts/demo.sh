@@ -19,7 +19,7 @@ step "Without a token" "curl -s --cacert $S/pki/api-ca.crt --resolve api.harborl
 step "The payments service refuses a client without a certificate" \
   "curl -sS --cacert $S/pki/internal-ca.crt --resolve payments.internal.harborledger.example:9443:127.0.0.1 https://payments.internal.harborledger.example:9443/payments/INV-2041 || true"
 step "Release signing (RSA-3072)" "harbor release sign && harbor release verify"
-step "Encrypted backup (AES-128-GCM, key wrapped with RSA-OAEP)" 'harbor backup create'
+step "Encrypted backup (AES-256-GCM, key wrapped with ML-KEM-768)" 'harbor backup create'
 LATEST="$(ls -t "$S"/backups/*.json | head -1)"
 step "Restore it" "harbor backup restore $LATEST"
 step "Partner webhook (HMAC-SHA256)" "harbor webhook sign --invoice INV-2041"
