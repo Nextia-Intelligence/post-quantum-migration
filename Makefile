@@ -17,7 +17,8 @@ endif
 
 .PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image \
         lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06 \
-        lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07
+        lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07 \
+        lab-8.1 lab-8.2 lab-8.3 lab-8.4 lab-8.5 lab-8.6 check-s08
 
 help:
 	@echo "make build       build the lab image (once, a few minutes)"
@@ -43,6 +44,13 @@ help:
 	@echo "make lab-7.3     session tokens: ES256 and ML-DSA-65 side by side (size, checks, speed)"
 	@echo "make lab-7.4     release signing with ML-DSA-65, an SLH-DSA root, then your manifest code"
 	@echo "make check-s07   check your answers and code for exercise 7"
+	@echo "make lab-8.1     hybrid TLS: the group each client gets, and the HelloRetryRequest gotcha"
+	@echo "make lab-8.2     capture and read the hybrid handshake"
+	@echo "make lab-8.3     the group two public sites negotiate (needs internet; HOSTS=\"your.domain\")"
+	@echo "make lab-8.4     Client Hello sizes and TCP segments, and the split Client Hello test"
+	@echo "make lab-8.5     post-quantum SSH: key exchange and ssh-mldsa44-ed25519 keys"
+	@echo "make lab-8.6     a CNSA 2.0-style TLS profile, validated"
+	@echo "make check-s08   check your answers and profile for exercise 8"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -112,6 +120,27 @@ lab-7.4:
 
 check-s07:
 	$(LAB) python3 -m pytest -q exercises/check_s07.py
+
+lab-8.1:
+	$(LAB) bash labs/s08/hybrid-tls/groups.sh
+
+lab-8.2:
+	$(LAB) bash labs/s08/hybrid-tls/capture.sh
+
+lab-8.3:
+	$(LAB) bash labs/s08/edges/check.sh $(HOSTS)
+
+lab-8.4:
+	$(LAB) bash labs/s08/hello-size/measure.sh
+
+lab-8.5:
+	$(LAB) bash labs/s08/ssh/pq_keys.sh
+
+lab-8.6:
+	$(LAB) python3 labs/s08/cnsa/validate.py
+
+check-s08:
+	$(LAB) python3 -m pytest -q exercises/check_s08.py
 
 shell:
 	$(LAB) bash

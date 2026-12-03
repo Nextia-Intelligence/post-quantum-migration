@@ -1,0 +1,9 @@
+# Exercise 8, part A. Fill in each answer from the output of the labs.
+# Use the names exactly as the labs print them.
+
+negotiated_group = ""                # lab 8.1, e.g. "x25519"
+pinned_server_reply = ""             # lab 8.1, part 6: the message the pinned server sends first
+client_key_share_bytes = 0           # lab 8.2
+server_key_share_bytes = 0           # lab 8.2
+client_hello_segments_mtu_1500 = 0   # lab 8.4, OpenSSL 3.5 defaults
+ssh_key_exchange = ""                # lab 8.5 (or make ssh-demo)
