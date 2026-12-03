@@ -23,6 +23,23 @@ Re-check before recording a lecture and before each release of this repository.
 Debian packages (tshark, tcpdump, curl) come from Debian's trixie archive at build time, so a later build can get
 a newer patch release. The versions that matter for the course (OpenSSL, OpenSSH, Python, cryptography) are pinned.
 
+## Section 10 scanner image (`post-quantum-lab:2`)
+
+`make build-s10` builds it from `labs/s10/Dockerfile`, on top of `post-quantum-lab:1` (which stays unchanged). Only the
+section 10 targets (`lab-10.2` to `lab-10.5`, `check-s10`) use it. Checked on 2026-12-03.
+
+| Component | Version | How it gets into the image | Source checked |
+|---|---|---|---|
+| testssl.sh | **3.2.5** (2026-11-04) | release tarball, SHA-256 `23bb53d5…56cd779` (computed by us; the project publishes no checksum file) | [Releases](https://github.com/testssl/testssl.sh/releases/tag/v3.2.5); CHANGELOG 3.2: "Check for six KEMs in draft-connolly-tls-mlkem-key-agreement/draft-kwiatkowski-tls-ecdhe-mlkem/…" |
+| sslyze | **7.0.0** (2026-11-29) | own virtual environment `/opt/sslyze` (sslyze needs cryptography < 51) | [PyPI](https://pypi.org/project/sslyze/7.0.0/), [release notes](https://github.com/nabla-c0d3/sslyze/releases/tag/7.0.0): `--supported_groups` reports post-quantum and hybrid groups |
+| Semgrep (Community Edition) | **1.186.0** (2026-11-18) | own virtual environment `/opt/semgrep`; metrics and version check turned off | [PyPI](https://pypi.org/project/semgrep/1.186.0/) |
+| cyclonedx-python-lib | **11.14.0** (2026-11-30), with `json-validation` | the lab's Python | [PyPI](https://pypi.org/project/cyclonedx-python-lib/11.14.0/); its `JsonStrictValidator` checks against the bundled CycloneDX 1.7 schema |
+| nmap | Debian trixie package | `apt-get` | `nmap --version` in the image |
+| CBOMkit-theia | **1.1.2** | not in the image: `ghcr.io/cbomkit/cbomkit-theia:1.1.2`, pulled by `make lab-10.3` | [PQCA/cbomkit-theia](https://github.com/PQCA/cbomkit-theia) (release v1.1.2, 2026-05-13); writes CycloneDX 1.6 |
+
+CycloneDX: the current specification is **1.7** ([releases](https://github.com/CycloneDX/specification/releases): 1.7 on
+2025-10-21, patch 1.7.2 on 2026-09-17); `cryptoProperties` (the CBOM fields) came in 1.6.
+
 ## Two OpenSSL libraries in the image, on purpose
 
 - The `openssl` command, Python's `ssl` module (Harbor Ledger's TLS servers), curl and OpenSSH all use

@@ -1,0 +1,18 @@
+# Cryptography that no scanner in this lab can see: it is not in Harbor Ledger's repository.
+# These are the "to confirm" rows of the inventory from lecture 2.5. make lab-10.4 adds them to the CBOM.
+#
+# Fields: name, asset_type (algorithm or protocol), and what you know: primitive, algorithmFamily,
+# parameterSetIdentifier, mode, protocol; plus where, owner and status for the people who read the CBOM.
+
+[[asset]]
+name = "Log shipping TLS (API to log store)"
+asset_type = "protocol"
+protocol = "tls"
+description = "Log shipping from the API to the log store. Version, groups and certificates: to confirm."
+where = "log shipping agent configuration, platform team"
+owner = "Platform team"
+status = "to confirm"
+
+# Exercise 10, part C: add the database disk encryption here (inventory row 11):
+# AES with a 256-bit key, managed by the cloud provider. Use asset_type = "algorithm", primitive = "block-cipher",
+# algorithmFamily = "AES", parameterSetIdentifier = "256", and a name that contains "database disk".
