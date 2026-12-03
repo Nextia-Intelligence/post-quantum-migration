@@ -34,14 +34,16 @@ def make_manifest(files: list[Path]) -> bytes:
 
 def sign_manifest(private_key: MLDSA65PrivateKey, manifest: bytes) -> bytes:
     """Sign the manifest with ML-DSA-65 and the context string CONTEXT. Return the signature (3309 bytes)."""
-    # TODO
-    raise NotDone("sign_manifest")
+    return private_key.sign(manifest, CONTEXT)
 
 
 def verify_manifest(public_key: MLDSA65PublicKey, manifest: bytes, signature: bytes) -> bool:
     """True if the signature is valid for this manifest with CONTEXT. False otherwise. Never raise."""
-    # TODO
-    raise NotDone("verify_manifest")
+    try:
+        public_key.verify(signature, manifest, CONTEXT)
+        return True
+    except InvalidSignature:
+        return False
 
 
 def verify_release(public_key: MLDSA65PublicKey, manifest: bytes, signature: bytes, folder: Path) -> bool:
@@ -50,8 +52,16 @@ def verify_release(public_key: MLDSA65PublicKey, manifest: bytes, signature: byt
     False for a bad signature, a changed file or a missing file. Never raise. (A file that is not in the manifest
     is simply ignored: only what the manifest lists is installed.)
     """
-    # TODO
-    raise NotDone("verify_release")
+    # Check the signature first: until then, the manifest is just bytes from the network.
+    if not verify_manifest(public_key, manifest, signature):
+        return False
+    for name, expected in json.loads(manifest)["files"].items():
+        path = folder / name
+        if path.name != name or not path.is_file():      # no "../" tricks, no missing files
+            return False
+        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            return False
+    return True
 
 
 def main() -> None:
