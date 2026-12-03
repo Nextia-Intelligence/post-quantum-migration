@@ -9,6 +9,8 @@ Cryptography in this file:
 - Verification requires the ML-DSA signature. The RSA one alone is accepted only when the caller asks for it
   (allow_legacy=True): otherwise an attacker who can forge RSA would just delete the ML-DSA file (a downgrade).
 - The release file itself is identified by its SHA-256 hash.
+- Since section 11 the algorithm, the context and the legacy signature come from config/crypto-policy.toml
+  ([releases]). The signature file name carries the algorithm (FILE.mldsa65.sig), so a verifier knows what it has.
 
 Customers verify with the public key in state/keys/release-mldsa65.pub, or with the OpenSSL CLI (3.5 or newer):
 
@@ -34,15 +36,16 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 
-from . import REPO_ROOT, __version__, pki, state_dir
+from . import REPO_ROOT, __version__, crypto_policy, pki, state_dir
 
-# CRYPTO: release signature algorithm (ML-DSA-65) and its FIPS 204 context string
-RELEASE_ALG = "ML-DSA-65"
-RELEASE_CONTEXT = b"harbor-ledger-release"
-SIG_SUFFIX = ".mldsa65.sig"
+# CRYPTO: release signature algorithm and its FIPS 204 context string: policy releases.sign, releases.context
+RELEASE_ALG = crypto_policy.POLICY["releases"]["sign"]
+RELEASE_CONTEXT = crypto_policy.POLICY["releases"]["context"].encode()
+SIG_SUFFIX = f".{crypto_policy.file_tag(RELEASE_ALG)}.sig"
 
-# CRYPTO: legacy release signature (RSA-3072 PSS SHA-256). Stop writing it when customers have upgraded.
-SIGN_LEGACY_RSA = True
+# CRYPTO: legacy release signature (RSA-3072 PSS SHA-256): policy releases.legacy_sign. Set it to "" there when
+# customers have upgraded.
+SIGN_LEGACY_RSA = bool(crypto_policy.POLICY["releases"]["legacy_sign"])
 LEGACY_SUFFIX = ".sig"
 RELEASE_HASH = hashes.SHA256
 
@@ -81,7 +84,7 @@ def sign(release: Path, private_key=None, legacy_key=None) -> Path:
     private_key = private_key or pki.load_private_key(pki.paths().release_mldsa_key)
     data = release.read_bytes()
     sig_path, legacy_path = signature_paths(release)
-    # CRYPTO: ML-DSA-65 signature with a context string
+    # CRYPTO: ML-DSA signature (policy releases.sign) with a context string
     sig_path.write_bytes(private_key.sign(data, RELEASE_CONTEXT))
     if SIGN_LEGACY_RSA:
         legacy_key = legacy_key or pki.load_private_key(pki.paths().release_key)

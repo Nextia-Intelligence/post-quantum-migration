@@ -13,6 +13,10 @@ wrapping moved from RSA to ML-KEM first.
 
 Old backups (harbor-backup-v1: AES-128-GCM, data key wrapped with RSA-2048 OAEP) can still be restored with the
 old RSA key. New backups are always v2. `upgrade` rewrites an old backup as v2.
+
+Since section 11, config/crypto-policy.toml says which format is written (backups.write) and which formats are
+still read (backups.read). The formats themselves are fixed: a format name in the header always means the same
+algorithms, which is what lets a backup from 2026 restore in 2036.
 """
 
 from __future__ import annotations
@@ -29,10 +33,11 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.keywrap import aes_key_unwrap, aes_key_wrap
 
-from . import pki, state_dir
+from . import crypto_policy, pki, state_dir
 from .data import INVOICES, PAYMENTS
 
-FORMAT = "harbor-backup-v2"
+# CRYPTO: the format of new backups: policy backups.write (the only writable format is v2, below)
+FORMAT = crypto_policy.POLICY["backups"]["write"]
 # CRYPTO: backup data encryption
 DATA_CIPHER = "AES-256-GCM"
 DATA_KEY_BITS = 256
@@ -111,10 +116,17 @@ def create(out: Path | None = None, public_key=None, records: dict | None = None
     }, out)
 
 
+# CRYPTO: the formats still read: policy backups.read
+READ_FORMATS = tuple(crypto_policy.POLICY["backups"]["read"])
+
+
 def restore(path: Path, private_key=None, *, rsa_private_key=None) -> dict:
-    """Restore a v2 backup (ML-KEM key) or an old v1 backup (RSA key). Any other header is refused."""
+    """Restore a v2 backup (ML-KEM key) or an old v1 backup (RSA key). Any other header is refused, and so is a
+    format the policy no longer reads (backups.read)."""
     envelope = json.loads(Path(path).read_text())
     header = envelope["header"]
+    if header.get("format") not in READ_FORMATS:
+        raise ValueError(f"unsupported backup: {header} (formats read: {', '.join(READ_FORMATS)})")
     expected = {"format": header.get("format"), "cipher": header.get("cipher"), "key_wrap": header.get("key_wrap")}
     if expected == {"format": FORMAT, "cipher": DATA_CIPHER, "key_wrap": KEY_WRAP}:
         private_key = private_key or pki.load_private_key(pki.paths().backup_kem_key)

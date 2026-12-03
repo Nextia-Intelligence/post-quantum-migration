@@ -1,0 +1,27 @@
+# Example CI job (section 11.3): fail a pull request that adds a weak or deprecated algorithm.
+#
+# Written for GitHub Actions; the course runs the same commands locally (make crypto-check, make test) and does
+# not run this file on GitHub. The check runs with today's date, so an expired legacy entry fails the build too.
+name: crypto policy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"   # every Monday: legacy entries expire even when nobody pushes
+
+jobs:
+  crypto-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Policy and code against config/crypto-rules.toml
+        run: python3 scripts/crypto_check.py
+      - name: Tests (the policy tests are part of them)
+        run: |
+          pip install -r requirements.txt
+          python3 -m pytest -q tests/test_crypto_policy.py tests/test_tokens.py tests/test_backups.py

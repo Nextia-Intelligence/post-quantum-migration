@@ -1,6 +1,6 @@
 """TLS settings for every connection Harbor Ledger makes or accepts.
 
-Cryptography in this file:
+Cryptography in this file (the version and the groups come from config/crypto-policy.toml since section 11; today):
 - Public API: TLS 1.3 only. Key exchange: the hybrid group X25519MLKEM768 (ML-KEM-768 + X25519, RFC 10024),
   with X25519 kept as the fallback for clients that do not offer post-quantum groups yet.
   ECDSA P-256 server certificate (signatures are section 7).
@@ -18,12 +18,12 @@ from __future__ import annotations
 import ctypes
 import ssl
 
-from . import pki
+from . import crypto_policy, pki
 
-# CRYPTO: TLS protocol version
-MIN_TLS_VERSION = ssl.TLSVersion.TLSv1_3
-# CRYPTO: TLS key-exchange groups, most preferred first (OpenSSL group list format)
-KEY_EXCHANGE_GROUPS = "X25519MLKEM768:X25519"
+# CRYPTO: TLS protocol version: policy tls.min_version
+MIN_TLS_VERSION = crypto_policy.tls_min_version()
+# CRYPTO: TLS key-exchange groups, most preferred first: policy tls.groups, in OpenSSL's list format
+KEY_EXCHANGE_GROUPS = crypto_policy.tls_groups()
 
 
 def _base(purpose: ssl.Purpose) -> ssl.SSLContext:
@@ -73,6 +73,16 @@ def describe(tls_sock: ssl.SSLSocket) -> str:
     cipher, version, _bits = tls_sock.cipher()
     group = negotiated_group(tls_sock)
     return f"{version} {cipher}" + (f" {group}" if group else "")
+
+
+def certificate_summary(cert_path) -> str:
+    """"serial 1a2b3c4d…, ECDSA P-256, valid until 2027-03-03" for a PEM certificate file."""
+    from cryptography import x509
+    cert = x509.load_pem_x509_certificate(open(cert_path, "rb").read())
+    key = cert.public_key()
+    kind = getattr(getattr(key, "curve", None), "name", None)
+    kind = {"secp256r1": "ECDSA P-256", "secp384r1": "ECDSA P-384"}.get(kind, type(key).__name__.replace("PublicKey", ""))
+    return f"serial {cert.serial_number:x}"[:23] + f"…, {kind}, valid until {cert.not_valid_after_utc:%Y-%m-%d}"
 
 
 def peer_name(tls_sock: ssl.SSLSocket) -> str | None:

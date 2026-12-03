@@ -5,7 +5,8 @@ service. It keeps invoices and payment records for ten years, so anything record
 backups today must stay secret long after a large quantum computer could exist.
 
 Harbor Ledger starts with classical cryptography everywhere (tag `s00`). During the course you find each use,
-rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM.
+rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM. Since section 11,
+every algorithm comes from one file, `config/crypto-policy.toml`, and `make crypto-check` fails on a weak one.
 
 All companies, people and domains in this project are fictional.
 
@@ -50,11 +51,15 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 | Partner webhooks | HMAC-SHA256 | `webhooks.py` |
 | Admin access | SSH, ed25519 keys, OpenSSH's default mlkem768x25519-sha256 key exchange since section 8 | `ssh/sshd_config`, `ssh/ssh_config` |
 
-Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`.
+Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`. Since section 11 the
+choices themselves are in `config/crypto-policy.toml` (`harbor policy` prints them), and `config/crypto-rules.toml`
+says what is allowed, with an expiry date for every legacy use.
 
 ```
 src/harbor_ledger/
   __main__.py     the harbor command (bin/harbor)
+  crypto_policy.py  reads config/crypto-policy.toml: every algorithm name -> the code that implements it
+  rotation.py     token key and API certificate rotation without downtime
   data.py         invoices INV-2041 to INV-2043, payments, users, partners
   pki.py          test certificate authorities and every key (harbor setup)
   tls.py          TLS settings for the API and the payments service
@@ -63,6 +68,7 @@ src/harbor_ledger/
   releases.py     release build and signing
   backups.py      encrypted backups
   webhooks.py     signed partner webhooks
+config/           crypto-policy.toml (the choices) and crypto-rules.toml (what is allowed, legacy entries)
 ssh/              admin SSH server and client settings
 scripts/          what the make targets run
 labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
@@ -74,6 +80,8 @@ labs/s08/         labs 8.1 to 8.6 (hybrid TLS, post-quantum SSH, a CNSA 2.0-styl
 labs/s09/         labs 9.3 (Python), 9.6 (container images) and 9.8 (a hybrid-TLS proxy in front of Harbor Ledger)
 labs/s10/         labs 10.2 to 10.5: scanner image, Semgrep rules, scans, CBOM builder, agent-answer checker
 cbom/             Harbor Ledger's CBOM (CycloneDX 1.7), built by make lab-10.4
+labs/s11/         labs 11.1 to 11.4 (identifiers, the policy file, the crypto check, rotation)
+.github/workflows/  an example CI job for the crypto check (not run in the course)
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -93,6 +101,7 @@ for you, the solution is on `sNN-solution`.
 | `s08` | Post-quantum on the wire | hybrid TLS (X25519MLKEM768) for the API and mTLS, OpenSSH's post-quantum default for admin SSH, labs 8.1 to 8.6, exercise 8 |
 | `s09` | Implement it in the systems you run today | labs 9.3, 9.6 and 9.8: Python's TLS and APIs, OpenSSL in container images, Harbor Ledger behind a hybrid-TLS nginx proxy with hybrid mTLS service to service; exercise 9 |
 | `s10` | Find your cryptography | the scanner image (`make build-s10`), labs 10.2 to 10.5, exercise 10, Harbor Ledger's CBOM in `cbom/` |
+| `s11` | Crypto agility | every algorithm from `config/crypto-policy.toml`, `make crypto-check` and its rules, `harbor keys rotate`, labs 11.1 to 11.4, exercise 11 |
 
 ## Labs
 
@@ -118,6 +127,10 @@ for you, the solution is on `sNN-solution`.
 | 9.3 | `make lab-9.3` | Python: which OpenSSL the `ssl` module and pyca/cryptography use, the hybrid group with and without a pin, why `set_ecdh_curve("X25519MLKEM768")` fails before Python 3.15, ML-KEM and ML-DSA in pyca |
 | 9.6 | `make lab-9.6` | which OpenSSL is inside three official images (Debian 12 and 13 Python, nginx on Alpine) and which groups each one offers; add your own: `bash labs/s09/images/check_images.sh your/image:tag`. Runs on your machine, needs Docker |
 | 9.8 | `make lab-9.8` | Harbor Ledger, pinned to X25519 on purpose, behind nginx (official image, OpenSSL 3.5): a modern client gets X25519MLKEM768 at the proxy, the backend stays as it is; a service-to-service call over hybrid mTLS; a capture of every hop; live detection from the proxy log. Runs on your machine, needs Docker |
+| 11.1 | `make lab-11.1` | the algorithm identifiers Harbor Ledger stores with its data (token header, backup header, signature files) and how TLS negotiates |
+| 11.2 | `make lab-11.2` | one line in a copy of the policy: tokens move to ML-DSA-87 (old tokens still verify) and the API adds SecP384r1MLKEM1024 |
+| 11.3 | `make lab-11.3` | `scripts/crypto_check.py` passing, failing on two weak changes, and failing when a legacy entry expires (date pinned to 2026-12-03; `LAB_TODAY=$(date +%F)` for today) |
+| 11.4 | `make lab-11.4` | token key rotation with an overlap, the API certificate reloaded on SIGHUP while a client calls it, ECDSA and ML-DSA certificates on one server, and an SSH host key rotated with UpdateHostKeys |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
@@ -143,6 +156,8 @@ Section 10 needs a second image with the scanners: `make build-s10` (once, after
 | 10.5 | `make lab-10.5` | checks a coding agent's list of cryptography (`labs/s10/agent/`) against the code and the scans |
 
 Exercise 10 is in `exercises/s10.md`. Check your work with `make check-s10`.
+Exercise 11 is in `exercises/s11.md`. Check your work with `make check-s11`. `make crypto-check` uses today's date: after
+2027-03-31 it fails on the `es256-transition` entry. That is the point of an expiry date; lab 11.3 pins the date.
 
 ## Without Docker (best effort)
 

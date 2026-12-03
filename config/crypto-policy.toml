@@ -1,0 +1,33 @@
+# Harbor Ledger's cryptographic choices: the one place to change them (section 11).
+#
+# The code reads every algorithm from this file (src/harbor_ledger/crypto_policy.py). To change an algorithm,
+# change it here, run `make crypto-check` and `make test`, and deploy. HARBOR_CRYPTO_POLICY=path uses another file.
+# What is allowed at all is in config/crypto-rules.toml.
+
+[tls]
+min_version = "TLSv1.3"
+# Key-exchange groups, most preferred first. X25519: the fallback for clients without post-quantum groups.
+groups = ["X25519MLKEM768", "X25519"]
+
+[pki]
+api_key = "ECDSA-P256"        # public API certificate chain (root CA and server)
+internal_key = "RSA-2048"     # internal mTLS chain (CA, payments server, API client)
+cert_hash = "SHA-256"         # hash in every certificate signature
+
+[tokens]
+sign = "ML-DSA-65"                    # new session tokens (JOSE "alg", RFC 9964)
+accept = ["ML-DSA-65", "ES256"]       # verified; ES256 only for tokens issued before section 7
+lifetime_seconds = 3600
+
+[releases]
+sign = "ML-DSA-65"
+context = "harbor-ledger-release"     # FIPS 204 context string
+legacy_sign = "RSA-3072-PSS-SHA256"   # a second signature for old verifiers; "" stops writing it
+
+[backups]
+write = "harbor-backup-v2"                        # AES-256-GCM, data key wrapped with ML-KEM-768
+read = ["harbor-backup-v2", "harbor-backup-v1"]   # v1 (AES-128-GCM, RSA-OAEP): restore only
+
+[webhooks]
+mac = "HMAC-SHA256"
+secret_bytes = 32
