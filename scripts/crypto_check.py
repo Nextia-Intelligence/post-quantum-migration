@@ -120,7 +120,10 @@ def review_due(entries: list[dict], today: dt.date) -> list[dict]:
 
     Due: the review date is today or earlier, or the entry has no review date at all.
     """
-    return []  # TODO (exercise 13, part B)
+    def when(e: dict) -> dt.date:
+        return e["review"] if isinstance(e.get("review"), dt.date) else dt.date.min  # no review date: first
+
+    return sorted((e for e in entries if when(e) <= today), key=lambda e: (when(e), e.get("id", "")))
 
 
 class Report:
