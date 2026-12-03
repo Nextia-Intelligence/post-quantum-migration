@@ -23,7 +23,7 @@ from . import pki
 # CRYPTO: JWT signature algorithm
 JWT_ALG = "ES256"
 ISSUER = "https://api.harborledger.example"
-LIFETIME_SECONDS = 15 * 60
+LIFETIME_SECONDS = 60 * 60
 
 
 class TokenError(Exception):
