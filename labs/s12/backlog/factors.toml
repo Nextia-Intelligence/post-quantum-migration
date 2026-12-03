@@ -1,4 +1,6 @@
 # Lab 12.1: the three factors for every legacy entry in config/crypto-rules.toml, the work that is left.
+# Section 13 did the four backlog items (backup-v1-restore, es256-transition, internal-mtls-rsa, ssh-ed25519-keys):
+# they moved to `done`. What is left is the watch list.
 #
 # lifetime  How long the data must stay secret (protects = "data"), or the key must stay trusted ("trust").
 #           3 = ten years or more, 2 = years, 1 = hours to months.
@@ -9,49 +11,18 @@
 # score = lifetime + exposure + (3 - effort). Blocked entries go on a watch list, not in the backlog.
 # cbom: the quantum-vulnerable asset in Harbor Ledger's CBOM (lab 10.4) that the entry keeps alive.
 
+done_in = "sections 6 to 13"
 done = [
   "backups: AES-256-GCM, data key wrapped with ML-KEM-768 (section 6)",
   "session tokens and release files: signed with ML-DSA-65 (section 7)",
   "public API and service to service: X25519MLKEM768 key exchange (section 8)",
   "admin SSH: mlkem768x25519-sha256 key exchange (section 8)",
   "live detection of classical handshakes at the proxy (section 9)",
+  "old backups: every v1 backup upgraded to v2, the v1 reader and the RSA key removed (section 13)",
+  "token verification: ES256 no longer accepted, the ES256 key deleted (section 13)",
+  "service-to-service certificates: an ML-DSA-65 internal CA, published, switched and retired (section 13)",
+  "admin SSH host and user keys: ssh-mldsa44-ed25519 (section 13)",
 ]
-
-[entry.backup-v1-restore]
-part = "old backups (v1)"
-protects = "data"
-lifetime = 3      # ten years of invoices
-exposure = 2      # anyone with a copy of the backup bucket
-effort = 1        # harbor backup upgrade on each v1 file, then drop the v1 reader
-cbom = "RSA-OAEP"
-next = "upgrade every v1 backup, delete the v1 files, remove backups.read = harbor-backup-v1"
-
-[entry.es256-transition]
-part = "token verification"
-protects = "trust"
-lifetime = 1      # the ES256 key is trusted only while verifiers accept ES256; no token needs it any more
-exposure = 3      # anyone can send the API a token
-effort = 1        # one line: remove ES256 from tokens.accept
-cbom = "ECDSA-SHA256"
-next = "remove ES256 from tokens.accept, delete the ES256 key"
-
-[entry.internal-mtls-rsa]
-part = "service-to-service certificates"
-protects = "trust"
-lifetime = 3      # the internal CA is valid for ten years
-exposure = 1      # only from inside our network
-effort = 2        # a new ML-DSA internal CA; both ends are ours, but every service must trust it first
-cbom = "sha256WithRSAEncryption"
-next = "ML-DSA-65 internal CA: trust it everywhere, then switch the certificates (lecture 11.4)"
-
-[entry.ssh-ed25519-keys]
-part = "admin SSH host and user keys"
-protects = "trust"
-lifetime = 2      # host and user keys live until someone rotates them
-exposure = 1      # admin access, from inside our network
-effort = 2        # host key: UpdateHostKeys (lab 11.4); user keys: every admin makes a new one
-cbom = "SSH key ssh-ed25519"
-next = "add the ssh-mldsa44-ed25519 host key, then new user keys, then retire ed25519"
 
 [entry.x25519-fallback]
 part = "public API key exchange fallback"

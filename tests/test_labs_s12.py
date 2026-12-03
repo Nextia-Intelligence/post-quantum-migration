@@ -34,7 +34,10 @@ def test_lab_12_1_backlog_order():
     out = run("python3", "labs/s12/backlog/backlog.py")
     backlog, watch = out.split("Watch list")
     order = [line.split()[1] for line in backlog.splitlines() if line[2:4].strip().isdigit()]
-    assert order == ["backup-v1-restore", "es256-transition", "internal-mtls-rsa", "ssh-ed25519-keys"]
+    # At s12 the backlog was backup-v1-restore, es256-transition, internal-mtls-rsa, ssh-ed25519-keys (in that
+    # order). Section 13 did all four, so they are under "Done" and only the watch list is left.
+    assert order == [] and "(empty: everything we can do ourselves is done)" in backlog
+    assert all(i in backlog.split("== Left")[0] for i in ("v1 backup", "ES256", "ML-DSA-65 internal CA", "ssh-mldsa44-ed25519"))
     assert all(i in watch for i in ("x25519-fallback", "release-rsa-signature", "api-cert-ecdsa"))
 
 

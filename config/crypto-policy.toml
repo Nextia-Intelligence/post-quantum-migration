@@ -11,12 +11,12 @@ groups = ["X25519MLKEM768", "X25519"]
 
 [pki]
 api_key = "ECDSA-P256"        # public API certificate chain (root CA and server)
-internal_key = "RSA-2048"     # internal mTLS chain (CA, payments server, API client)
+internal_key = "ML-DSA-65"    # internal mTLS chain (CA, payments server, API client); RSA-2048 until section 13
 cert_hash = "SHA-256"         # hash in every certificate signature
 
 [tokens]
 sign = "ML-DSA-65"                    # new session tokens (JOSE "alg", RFC 9964)
-accept = ["ML-DSA-65", "ES256"]       # verified; ES256 only for tokens issued before section 7
+accept = ["ML-DSA-65"]                # verified; ES256 was accepted until section 13 (the transition ended)
 lifetime_seconds = 3600
 
 [releases]
@@ -26,7 +26,7 @@ legacy_sign = "RSA-3072-PSS-SHA256"   # a second signature for old verifiers; ""
 
 [backups]
 write = "harbor-backup-v2"                        # AES-256-GCM, data key wrapped with ML-KEM-768
-read = ["harbor-backup-v2", "harbor-backup-v1"]   # v1 (AES-128-GCM, RSA-OAEP): restore only
+read = ["harbor-backup-v2"]                       # v1 (AES-128-GCM, RSA-OAEP) was read until section 13
 
 [webhooks]
 mac = "HMAC-SHA256"

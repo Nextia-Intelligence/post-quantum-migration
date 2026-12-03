@@ -37,9 +37,9 @@ def test_lab_11_2_switch_by_configuration():
 
 def test_lab_11_3_check_fails_then_passes():
     out = run("bash", "labs/s11/ci/policy_lab.sh")
-    assert "== PASS: 7 legacy entries in use" in out
+    assert "== PASS: 3 legacy entries in use" in out          # 7 at s11; the capstone (section 13) did four of them
     assert "tokens.sign = ES256" in out and "SHA-1      forbidden everywhere" in out
-    assert "es256-transition expired on 2027-03-31" in out
+    assert "--today 2027-07-01" in out and "release-rsa-signature expired on 2027-06-30" in out
 
 
 @needs_pqc_openssl

@@ -29,10 +29,20 @@ esac
 
 echo "======== $HOST:$PORT ($IP)"
 echo
-echo "\$ sslyze --supported_groups --tlsv1_3 --certinfo $HOST:$PORT"
-PYTHONWARNINGS=ignore sslyze --quiet --supported_groups --tlsv1_2 --tlsv1_3 --certinfo --certinfo_ca_file "$CA" \
-  "${SSLYZE_TLS[@]}" --json_out "$OUT/sslyze-$NAME.json" "$HOST:$PORT{$IP}" >/dev/null
-python3 labs/s10/read_sslyze.py "$OUT/sslyze-$NAME.json"
+rm -f "$OUT/sslyze-$NAME.json" "$OUT/probe-$NAME.json"
+if [ "$NAME" = payments ] && openssl x509 -in "$STATE/pki/api-client.crt" -noout -text | grep -q "Public Key Algorithm: ML-DSA"; then
+  # Since section 13 the internal chain is ML-DSA-65. sslyze 7.0.0 loads a client certificate with its nassl client,
+  # built on OpenSSL 1.1.1, which has no ML-DSA: it stops before it scans. OpenSSL 3.5's s_client can do it.
+  echo "\$ sslyze ... --cert api-client.crt ...   -> cannot load an ML-DSA client certificate (nassl: OpenSSL 1.1.1)"
+  echo "\$ python3 labs/s10/probe_tls.py $HOST:$PORT   (the same questions, with openssl s_client)"
+  python3 labs/s10/probe_tls.py --save "$OUT/probe-$NAME.json" "$HOST" "$PORT" "$IP" "$CA" \
+    "$STATE/pki/api-client.crt" "$STATE/pki/api-client.key"
+else
+  echo "\$ sslyze --supported_groups --tlsv1_3 --certinfo $HOST:$PORT"
+  PYTHONWARNINGS=ignore sslyze --quiet --supported_groups --tlsv1_2 --tlsv1_3 --certinfo --certinfo_ca_file "$CA" \
+    "${SSLYZE_TLS[@]}" --json_out "$OUT/sslyze-$NAME.json" "$HOST:$PORT{$IP}" >/dev/null
+  python3 labs/s10/read_sslyze.py "$OUT/sslyze-$NAME.json"
+fi
 echo
 echo "\$ testssl.sh -f $HOST:$PORT"
 testssl.sh --quiet --color 0 --warnings off --openssl /opt/openssl/bin/openssl "${TESTSSL_TLS[@]}" --ip "$IP" -f "$HOST:$PORT" \

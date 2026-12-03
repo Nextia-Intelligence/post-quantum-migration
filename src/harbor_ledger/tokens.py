@@ -4,9 +4,10 @@ Cryptography in this file:
 - New tokens: ML-DSA-65 (FIPS 204). JOSE algorithm name "ML-DSA-65", registered by RFC 9964 (May 2026) in the IANA
   "JSON Web Signature and Encryption Algorithms" registry. RFC 9964: the context string MUST be empty, and the
   signature is the 3309-byte ML-DSA-65 signature, base64url-encoded.
-- Transition window: tokens signed with ES256 (ECDSA P-256 and SHA-256, RFC 7518 section 3.4) before the switch are
-  still accepted. Every token names its key with "kid"; the key decides the algorithm, never the token.
-- The ES256 signature is the raw 64-byte r||s value, base64url-encoded, as JWS requires.
+- Every token names its key with "kid"; the key decides the algorithm, never the token.
+- Section 13 ended the transition: tokens signed with ES256 (ECDSA P-256) before section 7 were accepted until
+  then. ES256 left tokens.accept, the ES256 key was deleted, and its code left this file. An ES256 token is now
+  refused before any key is looked up ("unexpected algorithm").
 - Since section 11 the algorithms come from config/crypto-policy.toml (tokens.sign, tokens.accept), and a rotated
   key stays accepted until the tokens it signed have expired (keys/jwt-<alg>.previous.key, rotation.py).
 
@@ -21,15 +22,13 @@ import json
 import time
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
+from cryptography.hazmat.primitives import serialization
 
 from . import crypto_policy, pki
 
 # CRYPTO: JWT signature algorithm for new tokens: policy tokens.sign
 JWT_ALG = crypto_policy.POLICY["tokens"]["sign"]
-# CRYPTO: algorithms still accepted when verifying: policy tokens.accept. Remove "ES256" there when the transition ends.
+# CRYPTO: algorithms accepted when verifying: policy tokens.accept
 ACCEPTED_ALGS = tuple(crypto_policy.POLICY["tokens"]["accept"])
 ISSUER = "https://api.harborledger.example"
 LIFETIME_SECONDS = crypto_policy.POLICY["tokens"]["lifetime_seconds"]
@@ -51,8 +50,6 @@ def alg_of(key) -> str:
     """The JOSE algorithm name for a private or public key."""
     if isinstance(key, crypto_policy.ML_DSA_KEYS):
         return key.__class__.__name__[:7].replace("MLDSA", "ML-DSA-")  # MLDSA65PublicKey -> ML-DSA-65
-    if isinstance(key, (ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey)) and key.curve.name == "secp256r1":
-        return "ES256"
     raise TokenError(f"no JOSE algorithm for {type(key).__name__}")
 
 
@@ -76,31 +73,16 @@ def verification_keys() -> dict:
 
 
 def _by_kid(keys: list) -> dict:
-    table = {kid_of(k): k for k in keys}
-    for k in keys:
-        if alg_of(k) == "ES256":
-            table[None] = k  # tokens issued before section 7 have no "kid": only the ES256 key ever signed those
-    return table
+    return {kid_of(k): k for k in keys}
 
 
 def _sign(private_key, signing_input: bytes) -> bytes:
-    alg = alg_of(private_key)
-    if alg.startswith("ML-DSA-"):
-        # CRYPTO: ML-DSA (44, 65 or 87), empty context string (RFC 9964)
-        return private_key.sign(signing_input)
-    # CRYPTO: ECDSA P-256 over SHA-256 (legacy ES256)
-    r, s = decode_dss_signature(private_key.sign(signing_input, ec.ECDSA(hashes.SHA256())))
-    return r.to_bytes(32, "big") + s.to_bytes(32, "big")
+    # CRYPTO: ML-DSA (44, 65 or 87), empty context string (RFC 9964)
+    return private_key.sign(signing_input)
 
 
-def _verify(public_key, alg: str, signature: bytes, signing_input: bytes) -> None:
-    if alg.startswith("ML-DSA-"):
-        public_key.verify(signature, signing_input)
-        return
-    if len(signature) != 64:
-        raise TokenError("bad signature length")
-    der = encode_dss_signature(int.from_bytes(signature[:32], "big"), int.from_bytes(signature[32:], "big"))
-    public_key.verify(der, signing_input, ec.ECDSA(hashes.SHA256()))
+def _verify(public_key, signature: bytes, signing_input: bytes) -> None:
+    public_key.verify(signature, signing_input)
 
 
 def issue(user: str, role: str, private_key=None, now: int | None = None) -> str:
@@ -139,7 +121,7 @@ def verify(token: str, public_key=None, now: int | None = None) -> dict:
     if alg_of(key) != alg:
         raise TokenError(f"algorithm {alg!r} does not match key {header.get('kid')!r}")
     try:
-        _verify(key, alg, signature, f"{header_b64}.{claims_b64}".encode())
+        _verify(key, signature, f"{header_b64}.{claims_b64}".encode())
     except InvalidSignature as exc:
         raise TokenError("bad signature") from exc
 

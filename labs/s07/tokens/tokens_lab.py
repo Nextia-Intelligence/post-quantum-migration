@@ -61,6 +61,11 @@ def b64(data: bytes) -> str:
 
 
 def main() -> None:
+    if "ES256" not in tokens.ACCEPTED_ALGS:
+        print("Lab 7.3 shows the ES256 transition of section 7. Section 13 (the capstone) ended it: Harbor Ledger no")
+        print("longer accepts ES256 tokens and has no ES256 key. To run this lab as lecture 7.3 shows it:")
+        print("  git checkout s07-solution    (any tag from s07 to s12 works; git checkout main to come back)")
+        return
     pki.setup()
     p = pki.paths()
     es_key = pki.load_private_key(p.jwt_key)

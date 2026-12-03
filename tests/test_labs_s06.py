@@ -60,9 +60,8 @@ def test_hybrid_layout_is_mlkem_first():
 @needs_pqc_openssl
 def test_lab_6_4_backup_migration():
     out = run("bash", "labs/s06/backup-migration/migrate.sh")
-    assert "(harbor-backup-v1)" in out and "(harbor-backup-v2)" in out
-    assert "kem_ciphertext   1088 bytes" in out
-    assert "now harbor-backup-v2" in out
+    # Section 13 removed the v1 reader; the lab says so and where to run it as recorded (tags s06 to s12).
+    assert "git checkout s06-solution" in out and "refuses v1 files now" in out
 
 
 def test_exercise_file_imports():

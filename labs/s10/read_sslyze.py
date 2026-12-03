@@ -18,7 +18,10 @@ VERSIONS = [("tls_1_0_cipher_suites", "TLS 1.0"), ("tls_1_1_cipher_suites", "TLS
 
 
 def endpoint(report: Path) -> dict:
-    server = json.loads(report.read_text())["server_scan_results"][0]
+    data = json.loads(report.read_text())
+    if "endpoint" in data:  # written by probe_tls.py (openssl s_client), when sslyze cannot scan (section 13)
+        return data["endpoint"]
+    server = data["server_scan_results"][0]
     loc, res = server["server_location"], server["scan_result"]
     versions, suites = [], []
     for key, label in VERSIONS:
@@ -50,7 +53,8 @@ def show(ep: dict) -> None:
     print(f"  TLS 1.3 cipher suites:  {', '.join(s['name'] for s in ep['cipher_suites'])}")
     print(f"  Key-exchange groups:    {', '.join(ep['groups'])}")
     pq = ep["post_quantum_groups"]
-    print(f"  Post-quantum/hybrid:    {', '.join(pq) + ' (sslyze: protected against harvest now, decrypt later)' if pq else 'none (sslyze: VULNERABLE to harvest now, decrypt later)'}")
+    who = "sslyze" if "scanner" not in ep else "probe"
+    print(f"  Post-quantum/hybrid:    {', '.join(pq) + f' ({who}: protected against harvest now, decrypt later)' if pq else f'none ({who}: VULNERABLE to harvest now, decrypt later)'}")
     c = ep["certificate"]
     print(f"  Certificate:            {c['subject']}")
     print(f"                          key {c['key']}, signed with {c['signature']}, valid to {c['not_after']}")

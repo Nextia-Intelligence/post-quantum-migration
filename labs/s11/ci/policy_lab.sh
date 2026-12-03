@@ -4,7 +4,8 @@
 # 1. The check on Harbor Ledger as it is: PASS, with every legacy use listed and its expiry date.
 # 2. Two changes a developer might make (in a copy of the code): ES256 tokens again, and SHA-1 for one partner's
 #    webhooks. The check fails, and names the file and the line.
-# 3. The same code on 2027-04-01: the ES256 transition has expired, so the check fails without any code change.
+# 3. The same code on the day after the first legacy entry expires (2027-04-01 at s11, when that was the ES256
+#    transition): the check fails without any code change.
 # 4. The CI job that runs the check on every pull request (an example for GitHub Actions; not run here).
 #
 # The date is pinned to the day the lectures were recorded, so your output matches the video. To use today's date:
@@ -34,8 +35,9 @@ echo "exit code: ${PIPESTATUS[0]}"
 
 echo
 echo "== 3. No code change, but time passes"
-echo "\$ python3 scripts/crypto_check.py --today 2027-04-01   (FAIL lines only)"
-python3 scripts/crypto_check.py --today 2027-04-01 | grep -E "FAIL|^=="
+LATER="$(python3 -c "import datetime as d, tomllib; print(min(e['expires'] for e in tomllib.load(open('config/crypto-rules.toml','rb'))['legacy']) + d.timedelta(days=1))")"
+echo "\$ python3 scripts/crypto_check.py --today $LATER   (FAIL lines only)"
+python3 scripts/crypto_check.py --today "$LATER" | grep -E "FAIL|^=="
 echo "exit code: ${PIPESTATUS[0]}"
 
 echo

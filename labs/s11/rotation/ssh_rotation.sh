@@ -25,7 +25,9 @@ echo "\$ ssh-keygen -t mldsa44-ed25519 -f ssh_host_mldsa44_ed25519_key"
 ssh-keygen -q -t mldsa44-ed25519 -N '' -C "harbor-ledger host key (pq)" -f "$D/ssh_host_mldsa44_ed25519_key"
 
 # Harbor Ledger's sshd_config, with the paths and port of this lab; then the host key lines of each phase.
-base() { sed -e "s#/tmp/harbor-ssh/#$D/#g" -e 's/^Port 2222/Port 2224/' -e '/^HostKey /d' -e '/^HostKeyAlgorithms /d' ssh/sshd_config; }
+# (Since section 13 ssh/sshd_config accepts only ssh-mldsa44-ed25519 user keys; this lab's admin key is ed25519.)
+base() { sed -e "s#/tmp/harbor-ssh/#$D/#g" -e 's/^Port 2222/Port 2224/' -e '/^HostKey /d' -e '/^HostKeyAlgorithms /d' \
+  -e '/^PubkeyAcceptedAlgorithms /d' ssh/sshd_config; }
 { base; echo "HostKey $D/ssh_host_ed25519_key"; echo "HostKeyAlgorithms ssh-ed25519"; } > "$D/sshd_1_old"
 { base; echo "HostKey $D/ssh_host_ed25519_key"; echo "HostKey $D/ssh_host_mldsa44_ed25519_key"
   echo "HostKeyAlgorithms ssh-ed25519,ssh-mldsa44-ed25519"; } > "$D/sshd_2_both"

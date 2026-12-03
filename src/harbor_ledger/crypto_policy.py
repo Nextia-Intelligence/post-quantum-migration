@@ -39,7 +39,6 @@ def policy_file() -> Path:
 KEY_TYPES = {
     "ECDSA-P256": lambda: ec.generate_private_key(ec.SECP256R1()),
     "ECDSA-P384": lambda: ec.generate_private_key(ec.SECP384R1()),
-    "RSA-2048": lambda: rsa.generate_private_key(public_exponent=65537, key_size=2048),
     "RSA-3072": lambda: rsa.generate_private_key(public_exponent=65537, key_size=3072),
     "ML-DSA-44": mldsa.MLDSA44PrivateKey.generate,
     "ML-DSA-65": mldsa.MLDSA65PrivateKey.generate,
@@ -48,7 +47,8 @@ KEY_TYPES = {
 }
 
 # CRYPTO: JOSE signature algorithms for tokens -> the key type behind each one
-TOKEN_ALGS = {"ES256": "ECDSA-P256", "ML-DSA-44": "ML-DSA-44", "ML-DSA-65": "ML-DSA-65", "ML-DSA-87": "ML-DSA-87"}
+# (ES256 left in section 13, when the transition ended: tokens.accept no longer names it.)
+TOKEN_ALGS = {"ML-DSA-44": "ML-DSA-44", "ML-DSA-65": "ML-DSA-65", "ML-DSA-87": "ML-DSA-87"}
 
 # CRYPTO: release signature algorithms (the legacy RSA one is a fixed format, see releases.py)
 RELEASE_ALGS = {"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}
@@ -62,7 +62,8 @@ TLS_VERSIONS = {"TLSv1.2": ssl.TLSVersion.TLSv1_2, "TLSv1.3": ssl.TLSVersion.TLS
 
 # The backup formats this code can read; backups.py defines them. Only these can be written:
 WRITABLE_BACKUP_FORMATS = {"harbor-backup-v2"}
-READABLE_BACKUP_FORMATS = {"harbor-backup-v2", "harbor-backup-v1"}
+# Section 13: v1 (AES-128-GCM, RSA-OAEP) is gone. Every v1 backup was upgraded first (labs/s13/backups.sh).
+READABLE_BACKUP_FORMATS = {"harbor-backup-v2"}
 
 ML_DSA_KEYS = (mldsa.MLDSA44PrivateKey, mldsa.MLDSA44PublicKey, mldsa.MLDSA65PrivateKey, mldsa.MLDSA65PublicKey,
                mldsa.MLDSA87PrivateKey, mldsa.MLDSA87PublicKey)

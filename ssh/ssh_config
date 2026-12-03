@@ -3,8 +3,8 @@ Host harbor-admin
     HostName 127.0.0.1
     Port 2222
     User harbor-admin
-    # CRYPTO: SSH user key (ed25519)
-    IdentityFile /tmp/harbor-ssh/admin_ed25519
+    # CRYPTO: SSH user key (ML-DSA-44 + Ed25519, since section 13)
+    IdentityFile /tmp/harbor-ssh/admin_mldsa44_ed25519
     IdentitiesOnly yes
     UserKnownHostsFile /tmp/harbor-ssh/known_hosts
     StrictHostKeyChecking accept-new

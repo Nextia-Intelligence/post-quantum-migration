@@ -109,12 +109,13 @@ def test_kek_is_derived_not_the_raw_shared_secret():
     assert backups._kek(secret) != secret and len(backups._kek(secret)) == 32
 
 
-# ---- v1: old backups stay restorable, and can be upgraded ---------------------------------------------------
+# ---- v1: upgraded in section 13, and refused since ----------------------------------------------------------
 
-def test_old_v1_backup_still_restores(tmp_path):
+def test_a_v1_backup_is_refused(tmp_path):
     old = legacy.create_v1(tmp_path / "old.json")
     assert env(old)["header"]["cipher"] == "AES-128-GCM"
-    assert backups.restore(old)["invoices"] == INVOICES
+    with pytest.raises(ValueError, match="formats read: harbor-backup-v2"):
+        backups.restore(old)
 
 
 def test_v1_header_cannot_be_downgraded_or_mixed(tmp_path):
@@ -135,18 +136,21 @@ def test_unknown_format_is_refused(tmp_path):
         backups.restore(path)
 
 
-def test_upgrade_rewrites_v1_as_v2(tmp_path):
-    old = legacy.create_v1(tmp_path / "old.json")
-    new = backups.upgrade(old, tmp_path / "new.json")
-    assert env(new)["header"]["format"] == "harbor-backup-v2"
-    assert backups.restore(new) == backups.restore(old)
+def test_the_one_time_upgrade_job_keeps_the_records(tmp_path):
+    """labs/s13/backups/upgrade_v1.py: the v1 reader that left Harbor Ledger, for the capstone's one-time upgrade."""
+    spec = importlib.util.spec_from_file_location("upgrade_v1", REPO / "labs/s13/backups/upgrade_v1.py")
+    job = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(job)
+    old = legacy.create_v1(tmp_path / "ledger-1.v1.json")
+    new = job.upgrade(old)
+    assert env(new)["header"]["format"] == "harbor-backup-v2" and not old.exists()
+    assert backups.restore(new)["invoices"] == INVOICES
 
 
 def test_setup_adds_the_ml_kem_key_to_an_old_state_folder(tmp_path):
     p = pki.setup(tmp_path)
-    rsa_before = p.backup_key.read_bytes()
     p.backup_kem_key.unlink()
     p.backup_kem_pub.unlink()
     pki.setup(tmp_path)
     assert p.backup_kem_key.exists() and p.backup_kem_pub.exists()
-    assert p.backup_key.read_bytes() == rsa_before                 # the old RSA key is kept for old backups
+    assert not (p.keys / "backup-wrap-rsa2048.key").exists()      # section 13: no RSA key for v1 backups any more

@@ -10,6 +10,8 @@ Two checks, against config/crypto-rules.toml:
    algorithm needs a legacy entry for that file. A forbidden one (SHA-1, MD5, ...) always fails.
 Legacy entries themselves must have an expiry date, and for quantum-vulnerable algorithms that date may not be
 later than `quantum_vulnerable_until` (NIST IR 8547). Exit code 1 if anything fails: that is what CI looks at.
+Since section 13 the report ends with the watch list: every legacy entry still in use, why it stays, what it waits
+for, and its review date. A review date that has passed is a note, not a failure (exercise 13, part B).
 
 Standard library only, so it runs in any CI job with Python 3.11 or newer.
 """
@@ -113,6 +115,14 @@ def check_ssh_kex(sshd_config: str) -> list[str]:
     return []  # TODO (exercise 11, part B)
 
 
+def review_due(entries: list[dict], today: dt.date) -> list[dict]:
+    """Exercise 13, part B: the legacy entries that are due for review on `today`, earliest first (empty: none).
+
+    Due: the review date is today or earlier, or the entry has no review date at all.
+    """
+    return []  # TODO (exercise 13, part B)
+
+
 class Report:
     def __init__(self):
         self.lines: list[str] = []
@@ -209,11 +219,25 @@ def run(root: Path, policy_path: Path, rules_path: Path, today: dt.date) -> Repo
         for problem in check_ssh_kex(sshd.read_text()):
             r.add("FAIL", "ssh/sshd_config  key exchange", problem)
 
-    # 3. Legacy entries that nothing uses any more can go.
+    # 3. Legacy entries that nothing uses any more can go; entries past their review date need a look.
     for e in entries:
         if e.get("id") not in r.legacy_used and isinstance(e.get("expires"), dt.date):
             r.lines.append(f"  note    legacy {e['id']} is not used any more: remove it")
+    for e in review_due(entries, today):
+        when = f"since {e['review']}" if isinstance(e.get("review"), dt.date) else "(no review date)"
+        r.lines.append(f"  note    legacy {e['id']}: review due {when}")
     return r
+
+
+def watch_list(entries: list[dict]) -> list[str]:
+    """Section 13: every legacy entry still in use, why it stays and when we look at it again."""
+    lines = ["Watch list: why each legacy entry stays, and when we look at it again"]
+    for e in sorted(entries, key=lambda e: (str(e.get("review", "")), e["id"])):
+        lines.append(f"  {e['id']:<22} {e.get('owner', ''):<13} review {e.get('review', '(none)')}   expires {e['expires']}")
+        lines.append(f"    why: {e.get('why', '')}")
+        if e.get("waits_for"):
+            lines.append(f"    waits for: {e['waits_for']}")
+    return lines
 
 
 def main(argv=None) -> int:
@@ -230,6 +254,8 @@ def main(argv=None) -> int:
     r = run(args.root, policy, rules, args.today)
     print("\n".join(r.lines))
     entries = [e for e in tomllib.loads(rules.read_text()).get("legacy", []) if e.get("id") in r.legacy_used]
+    if entries:
+        print("\n".join(watch_list(entries)))
     nxt = min(entries, key=lambda e: e["expires"], default=None)
     upcoming = f"; next expiry: {nxt['id']} on {nxt['expires']} ({(nxt['expires'] - args.today).days} days)" if nxt and nxt["expires"] >= args.today else ""
     if r.failures:
