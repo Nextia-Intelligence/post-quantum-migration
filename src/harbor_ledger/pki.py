@@ -3,8 +3,10 @@
 Cryptography in this file:
 - Public API certificate chain: ECDSA P-256 keys, signed with ECDSA-SHA256.
 - Internal (service-to-service) chain for mTLS: RSA-2048 keys, signed with RSA PKCS#1 v1.5 SHA-256.
-- JWT signing key: ECDSA P-256 (ES256).
-- Release signing key: RSA-3072.
+- JWT signing key: ML-DSA-65 (section 7). The old ECDSA P-256 (ES256) key stays, only to verify tokens issued
+  before the switch.
+- Release signing key: ML-DSA-65 (section 7). The old RSA-3072 key still signs a second, legacy signature for
+  customers whose verifiers are not upgraded yet.
 - Backup key-wrapping key: ML-KEM-768 (section 6). The old RSA-2048 key is kept, only to restore old backups.
 - Webhook secret: 32 random bytes per partner.
 
@@ -24,6 +26,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM768PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from . import state_dir
@@ -43,12 +46,22 @@ def new_internal_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-# CRYPTO: JWT signing key for ES256 (ECDSA P-256)
+# CRYPTO: JWT signing key (ML-DSA-65, JOSE "alg": "ML-DSA-65", RFC 9964)
+def new_jwt_mldsa_key():
+    return MLDSA65PrivateKey.generate()
+
+
+# CRYPTO: release signing key (ML-DSA-65)
+def new_release_mldsa_key():
+    return MLDSA65PrivateKey.generate()
+
+
+# CRYPTO: legacy JWT signing key for ES256 (ECDSA P-256): verifies tokens issued before section 7
 def new_jwt_key():
     return ec.generate_private_key(ec.SECP256R1())
 
 
-# CRYPTO: release signing key
+# CRYPTO: legacy release signing key (RSA-3072): the second signature for old verifiers
 def new_release_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=3072)
 
@@ -95,6 +108,10 @@ class Paths:
             "jwt_pub": "keys/jwt-es256.pub",
             "release_key": "keys/release-rsa3072.key",
             "release_pub": "keys/release-rsa3072.pub",
+            "jwt_mldsa_key": "keys/jwt-mldsa65.key",
+            "jwt_mldsa_pub": "keys/jwt-mldsa65.pub",
+            "release_mldsa_key": "keys/release-mldsa65.key",
+            "release_mldsa_pub": "keys/release-mldsa65.pub",
             "backup_key": "keys/backup-wrap-rsa2048.key",
             "backup_pub": "keys/backup-wrap-rsa2048.pub",
             "backup_kem_key": "keys/backup-wrap-mlkem768.key",
@@ -180,6 +197,7 @@ def setup(root: Path | None = None, *, force: bool = False) -> Paths:
     """Create the test PKI and all keys. Keeps existing ones, unless force=True; adds keys that are missing (for
     example the ML-KEM backup key in a state/ folder made before section 6)."""
     p = paths(root)
+    _pq_signing_keys(p, force=force)
     if p.api_server_cert.exists() and not force:
         _application_keys(p, only_missing=True)
         return p
@@ -229,6 +247,22 @@ def _application_keys(p: Paths, only_missing: bool = False) -> None:
         key = make()
         _write_key(key_path, key)
         _write_pub(pub_path, key)
+
+
+def _pq_signing_keys(p: Paths, force: bool = False) -> None:
+    """Section 7: the ML-DSA keys for tokens and releases. Added to an existing state/ folder if missing.
+
+    pyca/cryptography writes ML-DSA private keys in the seed-only form (32 bytes, RFC 9881), which OpenSSL reads too.
+    """
+    p.keys.mkdir(parents=True, exist_ok=True)
+    for key_path, pub_path, make in (
+        (p.jwt_mldsa_key, p.jwt_mldsa_pub, new_jwt_mldsa_key),
+        (p.release_mldsa_key, p.release_mldsa_pub, new_release_mldsa_key),
+    ):
+        if force or not key_path.exists():
+            key = make()
+            _write_key(key_path, key)
+            _write_pub(pub_path, key)
 
 
 def load_private_key(path: Path):

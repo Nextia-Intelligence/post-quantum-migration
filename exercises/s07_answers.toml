@@ -1,0 +1,8 @@
+# Exercise 7, part A. Fill in each answer from the output of the section 7 labs.
+
+mldsa65_signature_bytes = 0
+mldsa65_public_key_bytes = 0
+jose_alg = ""                       # exactly as it appears in the token header
+mldsa_token_fits_in_cookie = true   # true or false
+slh_dsa_128s_signature_bytes = 0
+lms_xmss_publication = ""           # e.g. "800-00"

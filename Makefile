@@ -16,10 +16,11 @@ else
 endif
 
 .PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image \
-        lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06
+        lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06 \
+        lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07
 
 help:
-	@echo "make build       build the lab image (once, about 2 minutes)"
+	@echo "make build       build the lab image (once, a few minutes)"
 	@echo "make check       print tool versions and check post-quantum support"
 	@echo "make setup       create Harbor Ledger's test PKI and keys in state/"
 	@echo "make serve       run Harbor Ledger: API on https://127.0.0.1:8443 (Ctrl+C to stop)"
@@ -37,6 +38,11 @@ help:
 	@echo "make lab-6.3     a hybrid key exchange by hand, laid out like X25519MLKEM768 (teaching demo)"
 	@echo "make lab-6.4     Harbor Ledger's backups: old (RSA) and new (ML-KEM), restore and upgrade"
 	@echo "make check-s06   check your answers and code for exercise 6"
+	@echo "make lab-7.1     ML-DSA-65 sign and verify: OpenSSL CLI, then Python"
+	@echo "make lab-7.2     an ML-DSA test PKI, certificate sizes and real TLS 1.3 handshakes"
+	@echo "make lab-7.3     session tokens: ES256 and ML-DSA-65 side by side (size, checks, speed)"
+	@echo "make lab-7.4     release signing with ML-DSA-65, an SLH-DSA root, then your manifest code"
+	@echo "make check-s07   check your answers and code for exercise 7"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -91,6 +97,21 @@ lab-6.4:
 
 check-s06:
 	$(LAB) python3 -m pytest -q exercises/check_s06.py
+
+lab-7.1:
+	$(LAB) bash -c "bash labs/s07/mldsa/mldsa_cli.sh && echo && echo '== Part 2: Python' && python3 labs/s07/mldsa/mldsa_python.py"
+
+lab-7.2:
+	$(LAB) bash labs/s07/pq-pki/pq_pki.sh
+
+lab-7.3:
+	$(LAB) python3 labs/s07/tokens/tokens_lab.py
+
+lab-7.4:
+	$(LAB) bash labs/s07/release-signing/release_lab.sh
+
+check-s07:
+	$(LAB) python3 -m pytest -q exercises/check_s07.py
 
 shell:
 	$(LAB) bash

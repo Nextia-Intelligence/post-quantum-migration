@@ -44,8 +44,8 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 |---|---|---|
 | Public API (HTTPS) | TLS 1.3, X25519 key exchange, ECDSA P-256 certificate | `src/harbor_ledger/tls.py`, `pki.py` |
 | Service to service | mTLS to the payments service, RSA-2048 certificates | `tls.py`, `pki.py`, `services.py` |
-| Session tokens | JWT signed with ES256 (ECDSA P-256) | `tokens.py` |
-| Release signing | RSA-3072, PSS, SHA-256 | `releases.py` |
+| Session tokens | JWT signed with ML-DSA-65 (section 7); ES256 still accepted during the transition | `tokens.py` |
+| Release signing | ML-DSA-65 with a context string (section 7), plus a legacy RSA-3072 PSS signature | `releases.py` |
 | Backups | AES-256-GCM, data key wrapped with ML-KEM-768 (HKDF-SHA256, AES key wrap); old RSA-OAEP backups still restore | `backups.py` |
 | Partner webhooks | HMAC-SHA256 | `webhooks.py` |
 | Admin access | SSH, ed25519 keys, curve25519-sha256 key exchange | `ssh/sshd_config`, `ssh/ssh_config` |
@@ -69,6 +69,7 @@ labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
 labs/s03/         lab 3.6 (tls-handshake) and lab 3.7 (crypto-basics)
 labs/s05/         lab 5.9 (sizes and speed)
 labs/s06/         labs 6.1 to 6.4 (ML-KEM in the CLI and Python, a hybrid by hand, the backup migration)
+labs/s07/         labs 7.1 to 7.4 (ML-DSA, a post-quantum test PKI, tokens, release signing) and exercise 7
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -84,6 +85,7 @@ for you, the solution is on `sNN-solution`.
 | `s03` | How modern cryptography works | lab 3.6 (read a TLS 1.3 handshake), lab 3.7 (encrypt, hash, sign, verify), exercise 3 |
 | `s05` | The new algorithms | lab 5.9 (sizes and speed of classical and post-quantum algorithms) |
 | `s06` | Lab: key encapsulation | labs 6.1 to 6.4; backups move to ML-KEM-768 and AES-256-GCM; exercise 6 |
+| `s07` | Lab: signatures | ML-DSA-65 session tokens and release signing; labs 7.1 to 7.4; exercise 7 |
 
 ## Labs
 
@@ -96,11 +98,18 @@ for you, the solution is on `sNN-solution`.
 | 6.2 | `make lab-6.2` | ML-KEM-768 in Python (pyca/cryptography): the API, the 64-byte seed, and keys and ciphertexts swapped with the CLI |
 | 6.3 | `make lab-6.3` | a hybrid key exchange by hand with the byte layout of X25519MLKEM768 and a small HKDF combiner (a teaching demo, not TLS) |
 | 6.4 | `make lab-6.4` | Harbor Ledger's backups after the migration: an old v1 (RSA) and a new v2 (ML-KEM) backup, restored, and the old one upgraded |
+| 7.1 | `make lab-7.1` | ML-DSA-65 with the OpenSSL command line (sign, verify, hedged signing, context strings, the three parameter sets), then in Python, and each side checking the other's signature |
+| 7.2 | `make lab-7.2` | an ML-DSA root CA and server certificate (RFC 9881), their sizes next to today's ECDSA chain, and real TLS 1.3 handshakes with `openssl s_server`, `s_client` and curl |
+| 7.3 | `make lab-7.3` | an ES256 and an ML-DSA-65 session token side by side: sizes, the 4096-byte cookie limit, what the verifier refuses, speed |
+| 7.4 | `make lab-7.4` | release signing with ML-DSA-65 and the legacy RSA signature, the downgrade check, an SLH-DSA root that endorses the release key, then your manifest code |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
 Exercise 3 is in `exercises/s03.md`, exercise 6 in `exercises/s06.md`. Check your work with `make check-s03` and
 `make check-s06`.
+
+At tag s07, `make lab-7.4` ends with "Not done yet" and an error, for the same reason: section 6 of the lab waits for your code
+(exercise 7, `exercises/s07.md`). Check your work with `make check-s07`; the solution is on `s07-solution`.
 
 ## Without Docker (best effort)
 

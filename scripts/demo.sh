@@ -14,11 +14,11 @@ for _ in $(seq 50); do curl -s -o /dev/null --cacert $S/pki/api-ca.crt \
   --resolve api.harborledger.example:8443:127.0.0.1 https://api.harborledger.example:8443/health && break; sleep 0.1; done
 
 step() { echo; echo "== $1"; echo "\$ $2"; eval "$2"; }
-step "Public API over TLS 1.3, with an ES256 session token; the API calls payments over mTLS" "harbor invoice INV-2041"
+step "Public API over TLS 1.3, with an ML-DSA-65 session token; the API calls payments over mTLS" "harbor invoice INV-2041"
 step "Without a token" "curl -s --cacert $S/pki/api-ca.crt --resolve api.harborledger.example:8443:127.0.0.1 https://api.harborledger.example:8443/invoices/INV-2041"
 step "The payments service refuses a client without a certificate" \
   "curl -sS --cacert $S/pki/internal-ca.crt --resolve payments.internal.harborledger.example:9443:127.0.0.1 https://payments.internal.harborledger.example:9443/payments/INV-2041 || true"
-step "Release signing (RSA-3072)" "harbor release sign && harbor release verify"
+step "Release signing (ML-DSA-65, plus a legacy RSA-3072 signature)" "harbor release sign && harbor release verify"
 step "Encrypted backup (AES-256-GCM, key wrapped with ML-KEM-768)" 'harbor backup create'
 LATEST="$(ls -t "$S"/backups/*.json | head -1)"
 step "Restore it" "harbor backup restore $LATEST"

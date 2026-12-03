@@ -66,10 +66,13 @@ def cmd_release(args):
     elif args.action == "sign":
         path = Path(args.file) if args.file else releases.build()
         sig = releases.sign(path)
-        print(f"signed {path.name} -> {sig.name} ({sig.stat().st_size} bytes, RSA-3072 PSS SHA-256)")
+        print(f"signed {path.name} -> {sig.name} ({sig.stat().st_size} bytes, ML-DSA-65)")
+        legacy = releases.signature_paths(path)[1]
+        if releases.SIGN_LEGACY_RSA:
+            print(f"signed {path.name} -> {legacy.name} ({legacy.stat().st_size} bytes, RSA-3072 PSS SHA-256, legacy)")
     else:
         path = Path(args.file) if args.file else releases.build()
-        ok = releases.verify(path)
+        ok = releases.verify(path, allow_legacy=args.allow_legacy)
         print(f"{path.name}: {'signature OK' if ok else 'BAD SIGNATURE'}")
         sys.exit(0 if ok else 1)
 
@@ -121,7 +124,7 @@ def main(argv=None):
     s.add_argument("--payments-port", type=int, default=services.PAYMENTS_PORT)
     s.set_defaults(func=cmd_serve)
 
-    s = sub.add_parser("token", help="issue or verify a session token (JWT, ES256)")
+    s = sub.add_parser("token", help="issue or verify a session token (JWT, ML-DSA-65; ES256 still accepted)")
     s.add_argument("action", choices=["issue", "verify"])
     s.add_argument("token", nargs="?")
     s.add_argument("--user", default="ana.costa@harborledger.example", choices=sorted(USERS))
@@ -134,9 +137,10 @@ def main(argv=None):
     s.add_argument("--port", type=int, default=services.API_PORT)
     s.set_defaults(func=cmd_invoice)
 
-    s = sub.add_parser("release", help="build, sign or verify a release file (RSA-3072)")
+    s = sub.add_parser("release", help="build, sign or verify a release file (ML-DSA-65, plus a legacy RSA-3072 signature)")
     s.add_argument("action", choices=["build", "sign", "verify"])
     s.add_argument("file", nargs="?")
+    s.add_argument("--allow-legacy", action="store_true", help="verify: accept the RSA signature if there is no ML-DSA one")
     s.set_defaults(func=cmd_release)
 
     s = sub.add_parser("backup", help="create, restore or upgrade an encrypted backup (AES-256-GCM + ML-KEM-768)")
