@@ -70,6 +70,7 @@ labs/s03/         lab 3.6 (tls-handshake) and lab 3.7 (crypto-basics)
 labs/s05/         lab 5.9 (sizes and speed)
 labs/s06/         labs 6.1 to 6.4 (ML-KEM in the CLI and Python, a hybrid by hand, the backup migration)
 labs/s07/         labs 7.1 to 7.4 (ML-DSA, a post-quantum test PKI, tokens, release signing) and exercise 7
+labs/s09/         labs 9.3 (Python), 9.6 (container images) and 9.8 (a hybrid-TLS proxy in front of Harbor Ledger)
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -86,6 +87,7 @@ for you, the solution is on `sNN-solution`.
 | `s05` | The new algorithms | lab 5.9 (sizes and speed of classical and post-quantum algorithms) |
 | `s06` | Lab: key encapsulation | labs 6.1 to 6.4; backups move to ML-KEM-768 and AES-256-GCM; exercise 6 |
 | `s07` | Lab: signatures | ML-DSA-65 session tokens and release signing; labs 7.1 to 7.4; exercise 7 |
+| `s09` | Implement it in the systems you run today | labs 9.3, 9.6 and 9.8: Python's TLS and APIs, OpenSSL in container images, Harbor Ledger behind a hybrid-TLS nginx proxy with hybrid mTLS service to service; exercise 9 |
 
 ## Labs
 
@@ -102,11 +104,17 @@ for you, the solution is on `sNN-solution`.
 | 7.2 | `make lab-7.2` | an ML-DSA root CA and server certificate (RFC 9881), their sizes next to today's ECDSA chain, and real TLS 1.3 handshakes with `openssl s_server`, `s_client` and curl |
 | 7.3 | `make lab-7.3` | an ES256 and an ML-DSA-65 session token side by side: sizes, the 4096-byte cookie limit, what the verifier refuses, speed |
 | 7.4 | `make lab-7.4` | release signing with ML-DSA-65 and the legacy RSA signature, the downgrade check, an SLH-DSA root that endorses the release key, then your manifest code |
+| 9.3 | `make lab-9.3` | Python: which OpenSSL the `ssl` module and pyca/cryptography use, the hybrid group with and without a pin, why `set_ecdh_curve("X25519MLKEM768")` fails before Python 3.15, ML-KEM and ML-DSA in pyca |
+| 9.6 | `make lab-9.6` | which OpenSSL is inside three official images (Debian 12 and 13 Python, nginx on Alpine) and which groups each one offers; add your own: `bash labs/s09/images/check_images.sh your/image:tag`. Runs on your machine, needs Docker |
+| 9.8 | `make lab-9.8` | Harbor Ledger, pinned to X25519 on purpose, behind nginx (official image, OpenSSL 3.5): a modern client gets X25519MLKEM768 at the proxy, the backend stays as it is; a service-to-service call over hybrid mTLS; a capture of every hop; live detection from the proxy log. Runs on your machine, needs Docker |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
 Exercise 3 is in `exercises/s03.md`, exercise 6 in `exercises/s06.md`. Check your work with `make check-s03` and
 `make check-s06`.
+
+At tag s09, `make lab-9.8` ends with two "Not done yet" lines and an error: the proxy config waits for exercise 9
+(`exercises/s09.md`). Check your work with `make check-s09`; the solution is on `s09-solution`.
 
 At tag s07, `make lab-7.4` ends with "Not done yet" and an error, for the same reason: section 6 of the lab waits for your code
 (exercise 7, `exercises/s07.md`). Check your work with `make check-s07`; the solution is on `s07-solution`.

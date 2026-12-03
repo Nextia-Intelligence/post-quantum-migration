@@ -17,7 +17,8 @@ endif
 
 .PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image \
         lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06 \
-        lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07
+        lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07 \
+        lab-9.3 lab-9.6 lab-9.8 check-s09
 
 help:
 	@echo "make build       build the lab image (once, a few minutes)"
@@ -43,6 +44,10 @@ help:
 	@echo "make lab-7.3     session tokens: ES256 and ML-DSA-65 side by side (size, checks, speed)"
 	@echo "make lab-7.4     release signing with ML-DSA-65, an SLH-DSA root, then your manifest code"
 	@echo "make check-s07   check your answers and code for exercise 7"
+	@echo "make lab-9.3     Python: the hybrid group in the ssl module, ML-KEM and ML-DSA in pyca/cryptography"
+	@echo "make lab-9.6     which OpenSSL is inside a container image, and which groups it offers (needs Docker)"
+	@echo "make lab-9.8     Harbor Ledger behind a hybrid-TLS proxy (nginx), and hybrid mTLS service to service (needs Docker)"
+	@echo "make check-s09   check your answers and proxy config for exercise 9"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -112,6 +117,19 @@ lab-7.4:
 
 check-s07:
 	$(LAB) python3 -m pytest -q exercises/check_s07.py
+
+lab-9.3:
+	$(LAB) python3 labs/s09/languages/python_pq.py
+
+# lab-9.6 and lab-9.8 start several containers, so they run on your machine and call Docker themselves.
+lab-9.6:
+	bash labs/s09/images/check_images.sh
+
+lab-9.8:
+	bash labs/s09/proxy/run.sh
+
+check-s09:
+	$(LAB) python3 -m pytest -q exercises/check_s09.py
 
 shell:
 	$(LAB) bash
