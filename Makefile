@@ -18,7 +18,8 @@ endif
 .PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image \
         lab-3.6 lab-3.7 check-s03 lab-5.9 lab-6.1 lab-6.2 lab-6.3 lab-6.4 check-s06 \
         lab-7.1 lab-7.2 lab-7.3 lab-7.4 check-s07 \
-        lab-8.1 lab-8.2 lab-8.3 lab-8.4 lab-8.5 lab-8.6 check-s08
+        lab-8.1 lab-8.2 lab-8.3 lab-8.4 lab-8.5 lab-8.6 check-s08 \
+        crypto-check lab-11.1 lab-11.2 lab-11.3 lab-11.4 check-s11
 
 help:
 	@echo "make build       build the lab image (once, a few minutes)"
@@ -51,6 +52,12 @@ help:
 	@echo "make lab-8.5     post-quantum SSH: key exchange and ssh-mldsa44-ed25519 keys"
 	@echo "make lab-8.6     a CNSA 2.0-style TLS profile, validated"
 	@echo "make check-s08   check your answers and profile for exercise 8"
+	@echo "make crypto-check  fail on a weak or deprecated algorithm (config/crypto-rules.toml)"
+	@echo "make lab-11.1    the algorithm identifiers stored with tokens, backups and releases, and TLS negotiation"
+	@echo "make lab-11.2    change an algorithm in config/crypto-policy.toml: ML-DSA-87 tokens, a new TLS group"
+	@echo "make lab-11.3    the crypto check passing, failing on two weak changes, and failing when an entry expires"
+	@echo "make lab-11.4    rotate the token key, the API certificate and the SSH host key without downtime"
+	@echo "make check-s11   check your answers and your SSH key-exchange rule for exercise 11"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -141,6 +148,24 @@ lab-8.6:
 
 check-s08:
 	$(LAB) python3 -m pytest -q exercises/check_s08.py
+
+crypto-check:
+	$(LAB) python3 scripts/crypto_check.py
+
+lab-11.1:
+	$(LAB) python3 labs/s11/agility/identifiers.py
+
+lab-11.2:
+	$(LAB) bash labs/s11/policy/switch.sh
+
+lab-11.3:
+	$(LAB) bash labs/s11/ci/policy_lab.sh
+
+lab-11.4:
+	$(LAB) bash -c "bash labs/s11/rotation/rotate.sh && echo && bash labs/s11/rotation/ssh_rotation.sh"
+
+check-s11:
+	$(LAB) python3 -m pytest -q exercises/check_s11.py
 
 shell:
 	$(LAB) bash

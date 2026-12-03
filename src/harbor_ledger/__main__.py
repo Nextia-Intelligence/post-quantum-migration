@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import socket
 import sys
 import time
 from pathlib import Path
 
-from . import backups, pki, releases, services, state_dir, tls, tokens, webhooks
+from . import backups, crypto_policy, pki, releases, rotation, services, state_dir, tls, tokens, webhooks
 from .data import PARTNERS, USERS
 
 
@@ -26,7 +27,8 @@ def cmd_serve(args):
     api, payments = services.start(args.port, args.payments_port)
     print(f"payments service (mTLS)  https://{pki.PAYMENTS_HOST}:{payments.server_address[1]}  (127.0.0.1)")
     print(f"public API               https://{pki.API_HOST}:{api.server_address[1]}  (all interfaces)")
-    print("Ctrl+C to stop.", flush=True)
+    print("Ctrl+C to stop. SIGHUP reloads the API certificate (kill -HUP <pid>).", flush=True)
+    signal.signal(signal.SIGHUP, lambda *_: services.reload_api_certificate(api))
     try:
         while True:
             time.sleep(3600)
@@ -38,7 +40,11 @@ def cmd_token(args):
     if args.action == "issue":
         print(tokens.issue(args.user, USERS[args.user]["role"]))
     else:
-        print(json.dumps(tokens.verify(args.token), indent=2))
+        try:
+            print(json.dumps(tokens.verify(args.token), indent=2))
+        except tokens.TokenError as exc:
+            print(f"token rejected: {exc}", file=sys.stderr)
+            sys.exit(1)
 
 
 def cmd_invoice(args):
@@ -66,10 +72,10 @@ def cmd_release(args):
     elif args.action == "sign":
         path = Path(args.file) if args.file else releases.build()
         sig = releases.sign(path)
-        print(f"signed {path.name} -> {sig.name} ({sig.stat().st_size} bytes, ML-DSA-65)")
+        print(f"signed {path.name} -> {sig.name} ({sig.stat().st_size} bytes, {releases.RELEASE_ALG})")
         legacy = releases.signature_paths(path)[1]
         if releases.SIGN_LEGACY_RSA:
-            print(f"signed {path.name} -> {legacy.name} ({legacy.stat().st_size} bytes, RSA-3072 PSS SHA-256, legacy)")
+            print(f"signed {path.name} -> {legacy.name} ({legacy.stat().st_size} bytes, {crypto_policy.LEGACY_RELEASE_ALGS[crypto_policy.POLICY['releases']['legacy_sign']]}, legacy)")
     else:
         path = Path(args.file) if args.file else releases.build()
         ok = releases.verify(path, allow_legacy=args.allow_legacy)
@@ -93,6 +99,32 @@ def cmd_backup(args):
         path = backups.upgrade(Path(args.file))
         print(f"{args.file} -> {path}")
         print(f"  now {backups.FORMAT}: {backups.DATA_CIPHER}, data key wrapped with {backups.KEY_WRAP}")
+
+
+def cmd_policy(args):
+    path = Path(crypto_policy.POLICY["_file"])
+    print(f"Cryptographic choices from {path.relative_to(crypto_policy.REPO_ROOT) if path.is_relative_to(crypto_policy.REPO_ROOT) else path}")
+    for setting, value in crypto_policy.summary():
+        print(f"  {setting:<24} {value}")
+
+
+def cmd_keys(args):
+    try:
+        if args.action == "rotate" and args.what == "tokens":
+            old, new = rotation.rotate_token_key()
+            print(f"token key rotated: new tokens use kid {new}")
+            print(f"  previous kid {old} still verifies until you retire it")
+        elif args.action == "retire" and args.what == "tokens":
+            print(f"retired token key {rotation.retire_token_key(force=args.force)}")
+        elif args.action == "rotate" and args.what == "api-cert":
+            old, new = rotation.rotate_api_cert()
+            print(f"API certificate rotated: serial {old}… -> {new}…")
+            print("  a running server picks it up on SIGHUP (kill -HUP <pid>)")
+        else:
+            sys.exit(f"harbor keys {args.action} {args.what}: not supported")
+    except rotation.RotationError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 def cmd_webhook(args):
@@ -124,7 +156,16 @@ def main(argv=None):
     s.add_argument("--payments-port", type=int, default=services.PAYMENTS_PORT)
     s.set_defaults(func=cmd_serve)
 
-    s = sub.add_parser("token", help="issue or verify a session token (JWT, ML-DSA-65; ES256 still accepted)")
+    s = sub.add_parser("policy", help="print the cryptographic choices (config/crypto-policy.toml)")
+    s.set_defaults(func=cmd_policy)
+
+    s = sub.add_parser("keys", help="rotate a key or certificate without downtime, or retire the previous key")
+    s.add_argument("action", choices=["rotate", "retire"])
+    s.add_argument("what", choices=["tokens", "api-cert"])
+    s.add_argument("--force", action="store_true", help="retire: do not wait for the overlap window")
+    s.set_defaults(func=cmd_keys)
+
+    s = sub.add_parser("token", help=f"issue or verify a session token (JWT, {tokens.JWT_ALG}; accepted: {', '.join(tokens.ACCEPTED_ALGS)})")
     s.add_argument("action", choices=["issue", "verify"])
     s.add_argument("token", nargs="?")
     s.add_argument("--user", default="ana.costa@harborledger.example", choices=sorted(USERS))
@@ -137,7 +178,7 @@ def main(argv=None):
     s.add_argument("--port", type=int, default=services.API_PORT)
     s.set_defaults(func=cmd_invoice)
 
-    s = sub.add_parser("release", help="build, sign or verify a release file (ML-DSA-65, plus a legacy RSA-3072 signature)")
+    s = sub.add_parser("release", help=f"build, sign or verify a release file ({releases.RELEASE_ALG}, plus a legacy signature if the policy says so)")
     s.add_argument("action", choices=["build", "sign", "verify"])
     s.add_argument("file", nargs="?")
     s.add_argument("--allow-legacy", action="store_true", help="verify: accept the RSA signature if there is no ML-DSA one")
@@ -157,7 +198,7 @@ def main(argv=None):
     s.set_defaults(func=cmd_webhook)
 
     args = parser.parse_args(argv)
-    if args.func not in (cmd_setup, cmd_serve) and not pki.paths().api_server_cert.exists():
+    if args.func not in (cmd_setup, cmd_serve, cmd_policy) and not pki.paths().api_server_cert.exists():
         print(f"No keys in {state_dir()}. Run `harbor setup` first.", file=sys.stderr)
         sys.exit(2)
     args.func(args)

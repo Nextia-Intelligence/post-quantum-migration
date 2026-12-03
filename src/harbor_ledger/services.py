@@ -134,6 +134,22 @@ class APIHandler(JSONHandler):
         self.send_json(404, {"error": "not found"})
 
 
+def reload_api_certificate(api: TLSServer) -> bool:
+    """Load the API's certificate and key again (after `harbor keys rotate api-cert`), for new connections only.
+
+    The server keeps listening: open connections finish with the old context, the next handshake gets the new one.
+    If the files cannot be loaded (a half-copied certificate, a key that does not match), keep the old context.
+    """
+    try:
+        context = tls.api_server()
+    except (ssl.SSLError, OSError, ValueError) as exc:
+        log(api.name, f"certificate reload failed, still serving the old certificate: {exc}")
+        return False
+    api.context = context
+    log(api.name, f"certificate reloaded: {tls.certificate_summary(pki.paths().api_server_cert)}")
+    return True
+
+
 def start(api_port: int = API_PORT, payments_port: int = PAYMENTS_PORT, api_host: str = "0.0.0.0"):
     """Start both services in background threads. Returns (api_server, payments_server)."""
     payments = TLSServer(("127.0.0.1", payments_port), PaymentsHandler, tls.payments_server(), "payments")

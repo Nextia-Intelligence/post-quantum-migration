@@ -5,7 +5,8 @@ service. It keeps invoices and payment records for ten years, so anything record
 backups today must stay secret long after a large quantum computer could exist.
 
 Harbor Ledger starts with classical cryptography everywhere (tag `s00`). During the course you find each use,
-rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM.
+rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM. Since section 11,
+every algorithm comes from one file, `config/crypto-policy.toml`, and `make crypto-check` fails on a weak one.
 
 All companies, people and domains in this project are fictional.
 
@@ -50,11 +51,15 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 | Partner webhooks | HMAC-SHA256 | `webhooks.py` |
 | Admin access | SSH, ed25519 keys, OpenSSH's default mlkem768x25519-sha256 key exchange since section 8 | `ssh/sshd_config`, `ssh/ssh_config` |
 
-Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`.
+Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`. Since section 11 the
+choices themselves are in `config/crypto-policy.toml` (`harbor policy` prints them), and `config/crypto-rules.toml`
+says what is allowed, with an expiry date for every legacy use.
 
 ```
 src/harbor_ledger/
   __main__.py     the harbor command (bin/harbor)
+  crypto_policy.py  reads config/crypto-policy.toml: every algorithm name -> the code that implements it
+  rotation.py     token key and API certificate rotation without downtime
   data.py         invoices INV-2041 to INV-2043, payments, users, partners
   pki.py          test certificate authorities and every key (harbor setup)
   tls.py          TLS settings for the API and the payments service
@@ -63,6 +68,7 @@ src/harbor_ledger/
   releases.py     release build and signing
   backups.py      encrypted backups
   webhooks.py     signed partner webhooks
+config/           crypto-policy.toml (the choices) and crypto-rules.toml (what is allowed, legacy entries)
 ssh/              admin SSH server and client settings
 scripts/          what the make targets run
 labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
@@ -71,6 +77,8 @@ labs/s05/         lab 5.9 (sizes and speed)
 labs/s06/         labs 6.1 to 6.4 (ML-KEM in the CLI and Python, a hybrid by hand, the backup migration)
 labs/s07/         labs 7.1 to 7.4 (ML-DSA, a post-quantum test PKI, tokens, release signing) and exercise 7
 labs/s08/         labs 8.1 to 8.6 (hybrid TLS, post-quantum SSH, a CNSA 2.0-style profile)
+labs/s11/         labs 11.1 to 11.4 (identifiers, the policy file, the crypto check, rotation)
+.github/workflows/  an example CI job for the crypto check (not run in the course)
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -88,6 +96,7 @@ for you, the solution is on `sNN-solution`.
 | `s06` | Lab: key encapsulation | labs 6.1 to 6.4; backups move to ML-KEM-768 and AES-256-GCM; exercise 6 |
 | `s07` | Lab: signatures | ML-DSA-65 session tokens and release signing; labs 7.1 to 7.4; exercise 7 |
 | `s08` | Post-quantum on the wire | hybrid TLS (X25519MLKEM768) for the API and mTLS, OpenSSH's post-quantum default for admin SSH, labs 8.1 to 8.6, exercise 8 |
+| `s11` | Crypto agility | every algorithm from `config/crypto-policy.toml`, `make crypto-check` and its rules, `harbor keys rotate`, labs 11.1 to 11.4, exercise 11 |
 
 ## Labs
 
@@ -110,6 +119,10 @@ for you, the solution is on `sNN-solution`.
 | 8.4 | `make lab-8.4` | Client Hello sizes with and without hybrid key shares, segments at MTU 1500, and the split Client Hello test |
 | 8.5 | `make lab-8.5` | sshd's key exchange list, and ssh-mldsa44-ed25519 host and user keys on a second sshd |
 | 8.6 | `make lab-8.6` | a test server with the CNSA 2.0-style profile in `labs/s08/cnsa/cnsa2.cnf`, and 11 checks |
+| 11.1 | `make lab-11.1` | the algorithm identifiers Harbor Ledger stores with its data (token header, backup header, signature files) and how TLS negotiates |
+| 11.2 | `make lab-11.2` | one line in a copy of the policy: tokens move to ML-DSA-87 (old tokens still verify) and the API adds SecP384r1MLKEM1024 |
+| 11.3 | `make lab-11.3` | `scripts/crypto_check.py` passing, failing on two weak changes, and failing when a legacy entry expires (date pinned to 2026-12-03; `LAB_TODAY=$(date +%F)` for today) |
+| 11.4 | `make lab-11.4` | token key rotation with an overlap, the API certificate reloaded on SIGHUP while a client calls it, ECDSA and ML-DSA certificates on one server, and an SSH host key rotated with UpdateHostKeys |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
@@ -120,6 +133,9 @@ At tag s07, `make lab-7.4` ends with "Not done yet" and an error, for the same r
 (exercise 7, `exercises/s07.md`). Check your work with `make check-s07`; the solution is on `s07-solution`.
 
 Exercise 8 is in `exercises/s08.md`. Check your work with `make check-s08`. At tag s08, `make lab-8.6` reports failing checks until you finish part B; that is expected.
+
+Exercise 11 is in `exercises/s11.md`. Check your work with `make check-s11`. `make crypto-check` uses today's date: after
+2027-03-31 it fails on the `es256-transition` entry. That is the point of an expiry date; lab 11.3 pins the date.
 
 ## Without Docker (best effort)
 

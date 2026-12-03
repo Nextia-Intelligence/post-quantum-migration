@@ -1,0 +1,10 @@
+# Exercise 11, part A. Fill in each answer from the output of the labs.
+# Use the names exactly as the labs print them.
+
+mldsa87_token_signature_bytes = 0     # lab 11.2
+old_policy_server_says = ""           # lab 11.2, the text after "token rejected:"
+legacy_entries_in_use = 0             # lab 11.3
+first_legacy_expiry = ""              # lab 11.3, the id of the entry, e.g. "x25519-fallback"
+old_root_client_gets = ""             # lab 11.4, part 3, e.g. "ecdsa_secp256r1_sha256"
+old_root_client_verifies = true       # lab 11.4, part 3: did verification succeed?
+learned_host_key_type = ""            # lab 11.4, part 4, e.g. "ssh-ed25519"

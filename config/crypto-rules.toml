@@ -1,0 +1,100 @@
+# What Harbor Ledger's cryptography is allowed to use (section 11.3).
+#
+# scripts/crypto_check.py (make crypto-check, and tests/test_crypto_policy.py in make test) reads this file and
+# fails when config/crypto-policy.toml or the code uses anything else. Changes to this file need a security review.
+
+# Never, anywhere, not even with a legacy entry.
+forbidden = ["SHA-1", "MD5", "RSA-1024", "TLSv1.1", "TLSv1.0"]
+
+# NIST IR 8547: RSA, ECDSA, EdDSA and (EC)DH are deprecated after 2030 and disallowed after 2035. No legacy entry
+# for a quantum-vulnerable algorithm may run past this date.
+quantum_vulnerable_until = 2030-12-31
+
+# Where the checker looks for algorithms in code and configuration. labs/ and tests/ use old algorithms on purpose.
+scan = ["src", "ssh", "scripts"]
+registry = ["src/harbor_ledger/crypto_policy.py"]   # implements every name; choosing is the policy's job
+not_scanned = ["scripts/crypto_check.py"]           # the checker names every algorithm it looks for
+
+# The values each setting in config/crypto-policy.toml may take, for new use.
+[allowed]
+"tls.min_version" = ["TLSv1.3"]
+"tls.groups" = ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024"]
+"pki.api_key" = ["ML-DSA-65", "ML-DSA-87"]
+"pki.internal_key" = ["ML-DSA-65", "ML-DSA-87"]
+"pki.cert_hash" = ["SHA-256", "SHA-384", "SHA-512"]
+"tokens.sign" = ["ML-DSA-65", "ML-DSA-87"]
+"tokens.accept" = ["ML-DSA-65", "ML-DSA-87"]
+"releases.sign" = ["ML-DSA-65", "ML-DSA-87"]
+"releases.legacy_sign" = [""]
+"backups.write" = ["harbor-backup-v2"]
+"backups.read" = ["harbor-backup-v2"]
+"webhooks.mac" = ["HMAC-SHA256", "HMAC-SHA384", "HMAC-SHA512"]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Legacy: documented exceptions. Each one says what it allows (policy settings, and algorithm families in which
+# files), why, who owns it, and when it expires. After that date the check fails until someone removes the use
+# or renews the entry with a new review.
+
+[[legacy]]
+id = "es256-transition"
+why = "Tokens signed with ES256 before section 7. They expire one hour after the switch."
+owner = "api team"
+settings = ["tokens.accept=ES256"]
+uses = ["ECDSA"]
+files = ["src/harbor_ledger/tokens.py", "src/harbor_ledger/pki.py"]
+expires = 2027-03-31
+
+[[legacy]]
+id = "backup-v1-restore"
+why = "Backups made before section 6 (AES-128-GCM, RSA-OAEP). Restore only; run `harbor backup upgrade` on each."
+owner = "platform team"
+settings = ["backups.read=harbor-backup-v1"]
+uses = ["RSA", "AES-128"]
+files = ["src/harbor_ledger/backups.py", "src/harbor_ledger/pki.py"]
+expires = 2027-12-31
+
+[[legacy]]
+id = "release-rsa-signature"
+why = "A second RSA-3072 signature for customers whose verifiers do not know ML-DSA yet."
+owner = "release team"
+settings = ["releases.legacy_sign=RSA-3072-PSS-SHA256"]
+uses = ["RSA"]
+files = ["src/harbor_ledger/releases.py", "src/harbor_ledger/pki.py"]
+expires = 2027-06-30
+
+[[legacy]]
+id = "x25519-fallback"
+why = "Clients that do not offer a post-quantum group yet still connect with X25519."
+owner = "api team"
+settings = ["tls.groups=X25519"]
+uses = ["ECDH"]
+files = []
+expires = 2027-12-31
+
+[[legacy]]
+id = "api-cert-ecdsa"
+why = "Public CAs and browsers do not use ML-DSA certificates yet (lecture 7.2). Review when they do."
+owner = "api team"
+settings = ["pki.api_key=ECDSA-P256"]
+uses = ["ECDSA"]
+files = ["src/harbor_ledger/pki.py"]
+expires = 2027-12-31
+
+[[legacy]]
+id = "internal-mtls-rsa"
+why = "We control both ends of the mTLS link: move the internal CA to ML-DSA (lecture 7.2)."
+owner = "platform team"
+settings = ["pki.internal_key=RSA-2048"]
+uses = ["RSA"]
+files = ["src/harbor_ledger/pki.py"]
+expires = 2027-06-30
+
+[[legacy]]
+id = "ssh-ed25519-keys"
+why = "Admin SSH host and user keys. Rotate the host key to ssh-mldsa44-ed25519 (lecture 11.4)."
+owner = "platform team"
+settings = []
+uses = ["EdDSA"]
+files = ["ssh/sshd_config", "ssh/ssh_config", "scripts/ssh-demo.sh"]
+expires = 2027-06-30

@@ -14,10 +14,10 @@ import hmac
 import json
 import time
 
-from . import pki
+from . import crypto_policy, pki
 
-# CRYPTO: webhook MAC
-WEBHOOK_MAC = hashlib.sha256
+# CRYPTO: webhook MAC: policy webhooks.mac
+WEBHOOK_MAC = crypto_policy.hmac_hash()
 HEADER = "Harbor-Signature"
 TOLERANCE_SECONDS = 300
 

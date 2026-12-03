@@ -7,6 +7,8 @@ Cryptography in this file:
 - Transition window: tokens signed with ES256 (ECDSA P-256 and SHA-256, RFC 7518 section 3.4) before the switch are
   still accepted. Every token names its key with "kid"; the key decides the algorithm, never the token.
 - The ES256 signature is the raw 64-byte r||s value, base64url-encoded, as JWS requires.
+- Since section 11 the algorithms come from config/crypto-policy.toml (tokens.sign, tokens.accept), and a rotated
+  key stays accepted until the tokens it signed have expired (keys/jwt-<alg>.previous.key, rotation.py).
 
 Written by hand (no JWT library) so every step is visible.
 """
@@ -20,17 +22,17 @@ import time
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, mldsa
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
 
-from . import pki
+from . import crypto_policy, pki
 
-# CRYPTO: JWT signature algorithm for new tokens
-JWT_ALG = "ML-DSA-65"
-# CRYPTO: algorithms still accepted when verifying. Remove "ES256" when the transition window ends.
-ACCEPTED_ALGS = ("ML-DSA-65", "ES256")
+# CRYPTO: JWT signature algorithm for new tokens: policy tokens.sign
+JWT_ALG = crypto_policy.POLICY["tokens"]["sign"]
+# CRYPTO: algorithms still accepted when verifying: policy tokens.accept. Remove "ES256" there when the transition ends.
+ACCEPTED_ALGS = tuple(crypto_policy.POLICY["tokens"]["accept"])
 ISSUER = "https://api.harborledger.example"
-LIFETIME_SECONDS = 60 * 60
+LIFETIME_SECONDS = crypto_policy.POLICY["tokens"]["lifetime_seconds"]
 
 
 class TokenError(Exception):
@@ -47,8 +49,8 @@ def _b64url_decode(text: str) -> bytes:
 
 def alg_of(key) -> str:
     """The JOSE algorithm name for a private or public key."""
-    if isinstance(key, (mldsa.MLDSA65PrivateKey, mldsa.MLDSA65PublicKey)):
-        return "ML-DSA-65"
+    if isinstance(key, crypto_policy.ML_DSA_KEYS):
+        return key.__class__.__name__[:7].replace("MLDSA", "ML-DSA-")  # MLDSA65PublicKey -> ML-DSA-65
     if isinstance(key, (ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey)) and key.curve.name == "secp256r1":
         return "ES256"
     raise TokenError(f"no JOSE algorithm for {type(key).__name__}")
@@ -62,11 +64,14 @@ def kid_of(key) -> str:
 
 
 def verification_keys() -> dict:
-    """kid -> public key, for every key whose tokens we accept (the ML-DSA key, and ES256 during the transition)."""
+    """kid -> public key, for every key whose tokens we accept: for each algorithm in tokens.accept, the current key
+    and, after a rotation, the previous one (until it is retired). Like a JWK Set with several "kid"s."""
     p = pki.paths()
-    keys = [pki.load_public_key(p.jwt_mldsa_pub)]
-    if "ES256" in ACCEPTED_ALGS:
-        keys.append(pki.load_public_key(p.jwt_pub))
+    keys = []
+    for alg in ACCEPTED_ALGS:
+        for path in (p.token_pub(alg), p.token_pub(alg, previous=True)):
+            if path.exists():
+                keys.append(pki.load_public_key(path))
     return _by_kid(keys)
 
 
@@ -80,8 +85,8 @@ def _by_kid(keys: list) -> dict:
 
 def _sign(private_key, signing_input: bytes) -> bytes:
     alg = alg_of(private_key)
-    if alg == "ML-DSA-65":
-        # CRYPTO: ML-DSA-65, empty context string (RFC 9964)
+    if alg.startswith("ML-DSA-"):
+        # CRYPTO: ML-DSA (44, 65 or 87), empty context string (RFC 9964)
         return private_key.sign(signing_input)
     # CRYPTO: ECDSA P-256 over SHA-256 (legacy ES256)
     r, s = decode_dss_signature(private_key.sign(signing_input, ec.ECDSA(hashes.SHA256())))
@@ -89,7 +94,7 @@ def _sign(private_key, signing_input: bytes) -> bytes:
 
 
 def _verify(public_key, alg: str, signature: bytes, signing_input: bytes) -> None:
-    if alg == "ML-DSA-65":
+    if alg.startswith("ML-DSA-"):
         public_key.verify(signature, signing_input)
         return
     if len(signature) != 64:
@@ -99,8 +104,8 @@ def _verify(public_key, alg: str, signature: bytes, signing_input: bytes) -> Non
 
 
 def issue(user: str, role: str, private_key=None, now: int | None = None) -> str:
-    """Return a signed JWT for this user. Without a key: Harbor Ledger's ML-DSA-65 token key."""
-    private_key = private_key or pki.load_private_key(pki.paths().jwt_mldsa_key)
+    """Return a signed JWT for this user. Without a key: Harbor Ledger's current token key (policy tokens.sign)."""
+    private_key = private_key or pki.load_private_key(pki.paths().token_key(JWT_ALG))
     now = int(time.time()) if now is None else now
     header = {"alg": alg_of(private_key), "kid": kid_of(private_key), "typ": "JWT"}
     claims = {"iss": ISSUER, "sub": user, "role": role, "iat": now, "exp": now + LIFETIME_SECONDS}
