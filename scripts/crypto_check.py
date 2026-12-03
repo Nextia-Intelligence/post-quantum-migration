@@ -110,7 +110,18 @@ def check_ssh_kex(sshd_config: str) -> list[str]:
     A KexAlgorithms line must put a post-quantum hybrid first (mlkem768x25519-sha256 or sntrup761x25519-sha512).
     No KexAlgorithms line is fine: OpenSSH 10 puts mlkem768x25519-sha256 first by default.
     """
-    return []  # TODO (exercise 11, part B)
+    problems = []
+    for line in sshd_config.splitlines():
+        words = line.split()
+        if not words or words[0].startswith("#") or words[0].lower() != "kexalgorithms" or len(words) < 2:
+            continue
+        value = words[1]
+        if value[0] in "+-":
+            continue  # appends to or removes from OpenSSH's default list: its post-quantum first entry stays first
+        first = value.lstrip("^").split(",")[0]
+        if not first.startswith(("mlkem", "sntrup")):
+            problems.append(f"KexAlgorithms puts {first} first: not post-quantum (start with mlkem768x25519-sha256)")
+    return problems
 
 
 class Report:
