@@ -91,6 +91,8 @@ for you, the solution is on `sNN-solution`.
 | 3.7 | `make lab-3.7` | the OpenSSL command line (hash, HMAC, AES, ECDSA, Ed25519, certificates), then your Python code |
 | 5.9 | `make lab-5.9` | public key, ciphertext and signature sizes for X25519, ML-KEM-768, ECDSA P-256, Ed25519, ML-DSA-65 and SLH-DSA, then `openssl speed` for each; speeds depend on your machine (`python3 labs/s05/sizes_speed.py --seconds 3` for steadier numbers) |
 
+At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
+
 Exercise 3 is in `exercises/s03.md`. Check your work with `make check-s03`.
 
 ## Without Docker (best effort)
