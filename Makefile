@@ -15,7 +15,8 @@ else
               -p 127.0.0.1:8443:8443 $(IMAGE)
 endif
 
-.PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image
+.PHONY: help build check setup serve demo ssh-demo smoke test shell clean clean-image \
+        lab-3.6 lab-3.7 check-s03
 
 help:
 	@echo "make build       build the lab image (once, about 2 minutes)"
@@ -26,6 +27,11 @@ help:
 	@echo "make ssh-demo    Harbor Ledger's admin SSH: start sshd, connect, stop"
 	@echo "make smoke       ML-KEM and ML-DSA in the OpenSSL CLI and in Python"
 	@echo "make test        run the tests"
+	@echo ""
+	@echo "make lab-3.6     capture and read a TLS 1.3 handshake"
+	@echo "make lab-3.7     hash, MAC, encrypt, sign and verify (OpenSSL CLI, then your Python)"
+	@echo "make check-s03   check your answers and code for exercise 3"
+	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
 
@@ -52,6 +58,15 @@ smoke:
 
 test:
 	$(LAB) python3 -m pytest -q
+
+lab-3.6:
+	$(LAB) bash labs/s03/tls-handshake/capture.sh
+
+lab-3.7:
+	$(LAB) bash -c "bash labs/s03/crypto-basics/openssl_basics.sh && echo && echo '== Part 2: Python' && python3 labs/s03/crypto-basics/crypto_lab.py"
+
+check-s03:
+	$(LAB) python3 -m pytest -q exercises/check_s03.py
 
 shell:
 	$(LAB) bash

@@ -1,0 +1,9 @@
+# Exercise 3, part A. Fill in each answer from the output of `make lab-3.6`.
+# Use the names exactly as the lab prints them.
+
+key_exchange_group = ""             # e.g. "x25519"
+client_key_share_bytes = 0
+cipher_suite = ""
+certificate_verify_algorithm = ""
+encrypted_server_messages = []      # e.g. ["Certificate", ...] in the order they were sent
+round_trips_before_request = 0

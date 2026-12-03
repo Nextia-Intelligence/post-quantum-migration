@@ -65,7 +65,9 @@ src/harbor_ledger/
   webhooks.py     signed partner webhooks
 ssh/              admin SSH server and client settings
 scripts/          what the make targets run
-labs/             one folder per section with labs
+labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
+labs/s03/         lab 3.6 (tls-handshake) and lab 3.7 (crypto-basics)
+exercises/        one task per section, with checks
 tests/            the tests
 ```
 
@@ -77,6 +79,16 @@ for you, the solution is on `sNN-solution`.
 | Tag | Section | What it adds |
 |---|---|---|
 | `s00` | Welcome | the lab image and Harbor Ledger, before the migration |
+| `s03` | How modern cryptography works | lab 3.6 (read a TLS 1.3 handshake), lab 3.7 (encrypt, hash, sign, verify), exercise 3 |
+
+## Labs
+
+| Lab | Command | What it does |
+|---|---|---|
+| 3.6 | `make lab-3.6` | records one HTTPS request to Harbor Ledger and prints the TLS 1.3 handshake message by message; the capture and key log are in `state/captures/` for Wireshark |
+| 3.7 | `make lab-3.7` | the OpenSSL command line (hash, HMAC, AES, ECDSA, Ed25519, certificates), then your Python code |
+
+Exercise 3 is in `exercises/s03.md`. Check your work with `make check-s03`.
 
 ## Without Docker (best effort)
 
