@@ -1,10 +1,22 @@
-"""Release signing: every Harbor Ledger release file ships with a detached signature.
+"""Release signing: every Harbor Ledger release file ships with detached signatures.
 
 Cryptography in this file:
-- RSA-3072 signature, PSS padding with SHA-256 (MGF1-SHA256, salt length = digest length).
+- Main signature (section 7): ML-DSA-65 (FIPS 204), pure mode, with the context string "harbor-ledger-release".
+  The context binds the signature to its purpose: a signature made by the same key for anything else (with another
+  context) never verifies as a release signature. Written to FILE.mldsa65.sig (3309 bytes).
+- Legacy signature, during the transition: RSA-3072, PSS padding with SHA-256 (MGF1-SHA256, salt length = digest
+  length), written to FILE.sig, so customers whose verifiers are not upgraded yet can still check releases.
+- Verification requires the ML-DSA signature. The RSA one alone is accepted only when the caller asks for it
+  (allow_legacy=True): otherwise an attacker who can forge RSA would just delete the ML-DSA file (a downgrade).
 - The release file itself is identified by its SHA-256 hash.
 
-Customers verify with the public key in state/keys/release-rsa3072.pub, or with the OpenSSL CLI:
+Customers verify with the public key in state/keys/release-mldsa65.pub, or with the OpenSSL CLI (3.5 or newer):
+
+    openssl pkeyutl -verify -rawin -pubin -inkey state/keys/release-mldsa65.pub \\
+        -pkeyopt hexcontext-string:686172626f722d6c65646765722d72656c65617365 \\
+        -in FILE -sigfile FILE.mldsa65.sig
+
+(the hex is "harbor-ledger-release"). Legacy RSA check:
 
     openssl dgst -sha256 -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:digest \\
         -verify state/keys/release-rsa3072.pub -signature FILE.sig FILE
@@ -24,7 +36,14 @@ from cryptography.hazmat.primitives.asymmetric import padding
 
 from . import REPO_ROOT, __version__, pki, state_dir
 
-# CRYPTO: release signature algorithm
+# CRYPTO: release signature algorithm (ML-DSA-65) and its FIPS 204 context string
+RELEASE_ALG = "ML-DSA-65"
+RELEASE_CONTEXT = b"harbor-ledger-release"
+SIG_SUFFIX = ".mldsa65.sig"
+
+# CRYPTO: legacy release signature (RSA-3072 PSS SHA-256). Stop writing it when customers have upgraded.
+SIGN_LEGACY_RSA = True
+LEGACY_SUFFIX = ".sig"
 RELEASE_HASH = hashes.SHA256
 
 
@@ -52,21 +71,43 @@ def build(out_dir: Path | None = None) -> Path:
     return target
 
 
-def sign(release: Path, private_key=None) -> Path:
-    """Write RELEASE.sig next to the release file."""
-    private_key = private_key or pki.load_private_key(pki.paths().release_key)
-    # CRYPTO: RSA-PSS-SHA256 signature
-    signature = private_key.sign(release.read_bytes(), RELEASE_PADDING(), RELEASE_HASH())
-    sig_path = release.with_name(release.name + ".sig")
-    sig_path.write_bytes(signature)
+def signature_paths(release: Path) -> tuple[Path, Path]:
+    """(ML-DSA signature, legacy RSA signature) next to the release file."""
+    return release.with_name(release.name + SIG_SUFFIX), release.with_name(release.name + LEGACY_SUFFIX)
+
+
+def sign(release: Path, private_key=None, legacy_key=None) -> Path:
+    """Write FILE.mldsa65.sig (and, during the transition, the legacy FILE.sig). Return the ML-DSA signature path."""
+    private_key = private_key or pki.load_private_key(pki.paths().release_mldsa_key)
+    data = release.read_bytes()
+    sig_path, legacy_path = signature_paths(release)
+    # CRYPTO: ML-DSA-65 signature with a context string
+    sig_path.write_bytes(private_key.sign(data, RELEASE_CONTEXT))
+    if SIGN_LEGACY_RSA:
+        legacy_key = legacy_key or pki.load_private_key(pki.paths().release_key)
+        # CRYPTO: legacy RSA-PSS-SHA256 signature
+        legacy_path.write_bytes(legacy_key.sign(data, RELEASE_PADDING(), RELEASE_HASH()))
     return sig_path
 
 
-def verify(release: Path, signature: Path | None = None, public_key=None) -> bool:
-    public_key = public_key or pki.load_public_key(pki.paths().release_pub)
-    signature = signature or release.with_name(release.name + ".sig")
+def verify(release: Path, signature: Path | None = None, public_key=None, *, allow_legacy: bool = False,
+           legacy_public_key=None) -> bool:
+    """True if the ML-DSA signature is valid. With allow_legacy=True and no ML-DSA signature, check the RSA one."""
+    sig_path, legacy_path = signature_paths(release)
+    sig_path = signature or sig_path
+    data = release.read_bytes()
+    if sig_path.exists():
+        public_key = public_key or pki.load_public_key(pki.paths().release_mldsa_pub)
+        try:
+            public_key.verify(sig_path.read_bytes(), data, RELEASE_CONTEXT)
+            return True
+        except InvalidSignature:
+            return False
+    if not allow_legacy or not legacy_path.exists():
+        return False
+    legacy_public_key = legacy_public_key or pki.load_public_key(pki.paths().release_pub)
     try:
-        public_key.verify(signature.read_bytes(), release.read_bytes(), RELEASE_PADDING(), RELEASE_HASH())
+        legacy_public_key.verify(legacy_path.read_bytes(), data, RELEASE_PADDING(), RELEASE_HASH())
         return True
     except InvalidSignature:
         return False
