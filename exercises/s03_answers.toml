@@ -1,9 +1,11 @@
 # Exercise 3, part A. Fill in each answer from the output of `make lab-3.6`.
 # Use the names exactly as the lab prints them.
 
-key_exchange_group = ""             # e.g. "x25519"
-client_key_share_bytes = 0
-cipher_suite = ""
-certificate_verify_algorithm = ""
-encrypted_server_messages = []      # e.g. ["Certificate", ...] in the order they were sent
-round_trips_before_request = 0
+key_exchange_group = "x25519"
+client_key_share_bytes = 32
+cipher_suite = "TLS_AES_256_GCM_SHA384"
+certificate_verify_algorithm = "ecdsa_secp256r1_sha256"
+encrypted_server_messages = ["Encrypted Extensions", "Certificate", "Certificate Verify", "Finished"]
+round_trips_before_request = 1
+# One round trip: Client Hello -> (Server Hello ... Finished). The client sends its Finished and the
+# HTTP request together, right after it reads the server's flight.

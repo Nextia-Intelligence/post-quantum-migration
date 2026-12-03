@@ -34,26 +34,28 @@ def encrypt_invoice(key: bytes, invoice_id: str, plaintext: bytes) -> bytes:
     - Use a new random 12-byte nonce every time (os.urandom).
     - Pass the invoice id as associated data, so a ciphertext cannot be moved to another invoice.
     """
-    # TODO
-    raise NotImplementedError("Lab 3.7: encrypt_invoice")
+    nonce = os.urandom(NONCE_BYTES)
+    return nonce + AESGCM(key).encrypt(nonce, plaintext, invoice_id.encode())
 
 
 def decrypt_invoice(key: bytes, invoice_id: str, blob: bytes) -> bytes:
     """Reverse encrypt_invoice. Raise cryptography.exceptions.InvalidTag if anything was changed."""
-    # TODO
-    raise NotImplementedError("Lab 3.7: decrypt_invoice")
+    nonce, ciphertext = blob[:NONCE_BYTES], blob[NONCE_BYTES:]
+    return AESGCM(key).decrypt(nonce, ciphertext, invoice_id.encode())
 
 
 def sign_invoice(private_key: Ed25519PrivateKey, data: bytes) -> bytes:
     """Sign the data with Ed25519. Return the 64-byte signature."""
-    # TODO
-    raise NotImplementedError("Lab 3.7: sign_invoice")
+    return private_key.sign(data)
 
 
 def verify_invoice(public_key: Ed25519PublicKey, data: bytes, signature: bytes) -> bool:
     """Return True if the signature is valid for this data, False if not. Never raise."""
-    # TODO
-    raise NotImplementedError("Lab 3.7: verify_invoice")
+    try:
+        public_key.verify(signature, data)
+        return True
+    except InvalidSignature:
+        return False
 
 
 def demo() -> None:
