@@ -1,0 +1,39 @@
+# What Harbor Ledger needs from software it does not control (section 12.2).
+#
+# scripts/deps_check.py (make deps-check) finds each dependency, compares its version with `min`, and then tries
+# every capability in `needs`. Both must pass: a version number can say too little (a distribution backports a
+# fix, or a library is built without a feature), and a capability test alone does not tell you what to upgrade.
+# The result goes to state/deps.json, so a CI job can keep it and show what changed between two builds.
+# Changes to this file need a security review, like config/crypto-rules.toml.
+
+[[dependency]]
+name = "openssl"
+what = "the openssl command (labs, OpenSSH's build)"
+min = "3.5.0"
+needs = ["openssl list: ML-KEM-768", "openssl list: ML-DSA-65"]
+why = "ML-KEM, ML-DSA, SLH-DSA and the hybrid TLS groups arrived in OpenSSL 3.5.0"
+source = "https://openssl-library.org/news/openssl-3.5-notes/"
+
+[[dependency]]
+name = "python-ssl"
+what = "the OpenSSL behind Python's ssl module: Harbor Ledger's TLS servers and clients"
+min = "3.5.0"
+needs = ["tls group: X25519MLKEM768"]
+why = "tls.groups = X25519MLKEM768 (section 8) needs OpenSSL 3.5 under Python's ssl module"
+source = "https://openssl-library.org/news/openssl-3.5-notes/"
+
+[[dependency]]
+name = "cryptography"
+what = "pyca/cryptography: backups, tokens, release signing, the test PKI"
+min = "48.0.0"
+needs = ["key: ML-KEM-768", "key: ML-DSA-65"]
+why = "ML-KEM-768 (backups, section 6) and ML-DSA-65 (tokens and releases, section 7) in the official wheels from 48.0.0"
+source = "https://cryptography.io/en/latest/changelog/"
+
+[[dependency]]
+name = "openssh"
+what = "ssh and sshd: admin access"
+min = "10.6"
+needs = ["ssh kex: mlkem768x25519-sha256", "ssh key: ssh-mldsa44-ed25519"]
+why = "mlkem768x25519-sha256 is the default key exchange from 10.0; ssh-mldsa44-ed25519 host keys (legacy entry ssh-ed25519-keys) from 10.6"
+source = "https://www.openssh.org/releasenotes.html"

@@ -7,6 +7,8 @@ backups today must stay secret long after a large quantum computer could exist.
 Harbor Ledger starts with classical cryptography everywhere (tag `s00`). During the course you find each use,
 rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM. Since section 11,
 every algorithm comes from one file, `config/crypto-policy.toml`, and `make crypto-check` fails on a weak one.
+Section 12 orders the work that is left, checks the libraries and tools it depends on (`make deps-check`), and
+rolls changes out behind a flag in the policy file.
 
 All companies, people and domains in this project are fictional.
 
@@ -53,7 +55,9 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 
 Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`. Since section 11 the
 choices themselves are in `config/crypto-policy.toml` (`harbor policy` prints them), and `config/crypto-rules.toml`
-says what is allowed, with an expiry date for every legacy use.
+says what is allowed, with an expiry date for every legacy use. `config/crypto-deps.toml` (section 12) lists the
+versions and post-quantum capabilities Harbor Ledger needs from OpenSSL, Python's ssl module, pyca/cryptography and
+OpenSSH; the `[rollout]` section of the policy is a flag that rolls a TLS group change out to a share of connections.
 
 ```
 src/harbor_ledger/
@@ -68,7 +72,8 @@ src/harbor_ledger/
   releases.py     release build and signing
   backups.py      encrypted backups
   webhooks.py     signed partner webhooks
-config/           crypto-policy.toml (the choices) and crypto-rules.toml (what is allowed, legacy entries)
+config/           crypto-policy.toml (the choices, and the rollout flag), crypto-rules.toml (what is allowed, legacy
+                  entries) and crypto-deps.toml (what we need from the libraries and tools)
 ssh/              admin SSH server and client settings
 scripts/          what the make targets run
 labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
@@ -81,6 +86,7 @@ labs/s09/         labs 9.3 (Python), 9.6 (container images) and 9.8 (a hybrid-TL
 labs/s10/         labs 10.2 to 10.5: scanner image, Semgrep rules, scans, CBOM builder, agent-answer checker
 cbom/             Harbor Ledger's CBOM (CycloneDX 1.7), built by make lab-10.4
 labs/s11/         labs 11.1 to 11.4 (identifiers, the policy file, the crypto check, rotation)
+labs/s12/         labs 12.1 to 12.3 (the backlog, the dependency check in two images, a rollout behind a flag)
 .github/workflows/  an example CI job for the crypto check (not run in the course)
 exercises/        one task per section, with checks
 tests/            the tests
@@ -102,6 +108,7 @@ for you, the solution is on `sNN-solution`.
 | `s09` | Implement it in the systems you run today | labs 9.3, 9.6 and 9.8: Python's TLS and APIs, OpenSSL in container images, Harbor Ledger behind a hybrid-TLS nginx proxy with hybrid mTLS service to service; exercise 9 |
 | `s10` | Find your cryptography | the scanner image (`make build-s10`), labs 10.2 to 10.5, exercise 10, Harbor Ledger's CBOM in `cbom/` |
 | `s11` | Crypto agility | every algorithm from `config/crypto-policy.toml`, `make crypto-check` and its rules, `harbor keys rotate`, labs 11.1 to 11.4, exercise 11 |
+| `s12` | Migrating your codebase | the backlog of what is left (lab 12.1), `make deps-check` and `config/crypto-deps.toml`, the `[rollout]` flag with `scripts/rollout_report.py`, labs 12.1 to 12.3, exercise 12 |
 
 ## Labs
 
@@ -131,6 +138,9 @@ for you, the solution is on `sNN-solution`.
 | 11.2 | `make lab-11.2` | one line in a copy of the policy: tokens move to ML-DSA-87 (old tokens still verify) and the API adds SecP384r1MLKEM1024 |
 | 11.3 | `make lab-11.3` | `scripts/crypto_check.py` passing, failing on two weak changes, and failing when a legacy entry expires (date pinned to 2026-12-03; `LAB_TODAY=$(date +%F)` for today) |
 | 11.4 | `make lab-11.4` | token key rotation with an overlap, the API certificate reloaded on SIGHUP while a client calls it, ECDSA and ML-DSA certificates on one server, and an SSH host key rotated with UpdateHostKeys |
+| 12.1 | `make lab-12.1` | the legacy entries of `config/crypto-rules.toml` scored by data lifetime, exposure and effort (`labs/s12/backlog/factors.toml`): a backlog of what we can do now and a watch list of what waits for others |
+| 12.2 | `make lab-12.2` | `scripts/deps_check.py` in the lab image (PASS, recorded in `state/deps.json`) and in `python:3.12-slim-bookworm` (FAIL: OpenSSL 3.0). Runs on your machine, needs Docker |
+| 12.3 | `make lab-12.3` | a canary for 25% of new API connections (post-quantum only, no X25519 fallback), measured from the server log; the rollback with SIGHUP; then a change that passes (SecP384r1MLKEM1024 first) ramped to 100% |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
@@ -158,6 +168,8 @@ Section 10 needs a second image with the scanners: `make build-s10` (once, after
 Exercise 10 is in `exercises/s10.md`. Check your work with `make check-s10`.
 Exercise 11 is in `exercises/s11.md`. Check your work with `make check-s11`. `make crypto-check` uses today's date: after
 2027-03-31 it fails on the `es256-transition` entry. That is the point of an expiry date; lab 11.3 pins the date.
+Exercise 12 is in `exercises/s12.md`. Check your work with `make check-s12`; the solution is on `s12-solution`. Until
+you finish part B, `make lab-12.3` prints the rollout report without a verdict line.
 
 ## Without Docker (best effort)
 

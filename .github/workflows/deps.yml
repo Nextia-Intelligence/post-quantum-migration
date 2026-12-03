@@ -1,0 +1,24 @@
+# Example CI job (section 12.2): fail the build when a library or tool Harbor Ledger needs is too old or lacks a
+# post-quantum capability (config/crypto-deps.toml). It runs inside the image we ship, because that image decides
+# which OpenSSL, cryptography and OpenSSH we get; a new base image is exactly when this check matters.
+#
+# Written for GitHub Actions; the course runs the same command locally (make deps-check) and does not run this file
+# on GitHub.
+name: dependencies
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"   # every Monday: a rebuilt base image can change a library without a commit here
+
+jobs:
+  deps-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image we ship
+        run: docker build -t harbor-ledger:ci .
+      - name: Versions and post-quantum capabilities
+        run: docker run --rm -v "$PWD":/lab -w /lab harbor-ledger:ci python3 scripts/deps_check.py

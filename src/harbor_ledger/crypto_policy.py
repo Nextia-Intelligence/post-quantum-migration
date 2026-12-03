@@ -8,6 +8,8 @@ algorithm") and never name an algorithm themselves, so changing an algorithm is 
   (X25519MLKEM768), and FIPS names for keys (ECDSA-P256, RSA-2048, ML-DSA-87).
 - An unknown name is an error when the file is loaded, not later, in the middle of a request.
 - What is allowed at all is not decided here: config/crypto-rules.toml and scripts/crypto_check.py do that.
+- Section 12.3: the [rollout] section is a flag. It gives one setting a new value on a share of new connections
+  (the canary). It is the only part of the file a running server re-reads (rollout(), on SIGHUP).
 """
 
 from __future__ import annotations
@@ -99,10 +101,38 @@ def load(path: Path | None = None) -> dict:
         for fmt in p["backups"]["read"]:
             _one_of(fmt, READABLE_BACKUP_FORMATS, "backups.read")
         _one_of(p["webhooks"]["mac"], MACS, "webhooks.mac")
+        if "rollout" in p:
+            _check_rollout(p["rollout"])
     except KeyError as exc:
         raise PolicyError(f"{path}: missing setting {exc}") from exc
     p["_file"] = str(path)
     return p
+
+
+# Settings that a flag can change per connection: the server builds a second TLS context for the canary.
+ROLLOUT_SETTINGS = {"tls.groups"}
+
+
+def _check_rollout(r: dict) -> None:
+    _one_of(r["setting"], ROLLOUT_SETTINGS, "rollout.setting")
+    if not isinstance(r["value"], list) or not r["value"]:
+        raise PolicyError("rollout.value: a non-empty list of TLS groups")
+    percent = r["percent"]
+    if not isinstance(percent, int) or not 0 <= percent <= 100:
+        raise PolicyError(f"rollout.percent = {percent!r}: a whole number from 0 (off) to 100")
+
+
+def rollout(path: Path | None = None) -> dict | None:
+    """The [rollout] flag, read from the file again (a running server calls this on SIGHUP). None: no flag."""
+    path = Path(path) if path else Path(POLICY["_file"])
+    r = tomllib.loads(path.read_text()).get("rollout")
+    if r is None:
+        return None
+    try:
+        _check_rollout(r)
+    except KeyError as exc:
+        raise PolicyError(f"{path}: missing setting rollout.{exc.args[0]}") from exc
+    return r
 
 
 POLICY = load()
