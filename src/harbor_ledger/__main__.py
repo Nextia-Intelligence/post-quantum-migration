@@ -80,9 +80,16 @@ def cmd_backup(args):
         envelope = json.loads(path.read_text())
         print(f"{path}")
         print(f"  {envelope['header']['cipher']}, data key wrapped with {envelope['header']['key_wrap']}")
-    else:
+    elif not args.file:
+        sys.exit(f"harbor backup {args.action}: give the backup file")
+    elif args.action == "restore":
         records = backups.restore(Path(args.file))
-        print(f"restored {len(records['invoices'])} invoices and {len(records['payments'])} payments from {args.file}")
+        fmt = json.loads(Path(args.file).read_text())["header"]["format"]
+        print(f"restored {len(records['invoices'])} invoices and {len(records['payments'])} payments from {args.file} ({fmt})")
+    else:
+        path = backups.upgrade(Path(args.file))
+        print(f"{args.file} -> {path}")
+        print(f"  now {backups.FORMAT}: {backups.DATA_CIPHER}, data key wrapped with {backups.KEY_WRAP}")
 
 
 def cmd_webhook(args):
@@ -132,8 +139,8 @@ def main(argv=None):
     s.add_argument("file", nargs="?")
     s.set_defaults(func=cmd_release)
 
-    s = sub.add_parser("backup", help="create or restore an encrypted backup (AES-128-GCM + RSA-OAEP)")
-    s.add_argument("action", choices=["create", "restore"])
+    s = sub.add_parser("backup", help="create, restore or upgrade an encrypted backup (AES-256-GCM + ML-KEM-768)")
+    s.add_argument("action", choices=["create", "restore", "upgrade"])
     s.add_argument("file", nargs="?")
     s.set_defaults(func=cmd_backup)
 
