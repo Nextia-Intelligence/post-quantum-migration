@@ -1,0 +1,24 @@
+# Harbor Ledger admin access: the SSH server on the admin host.
+# Cryptography in this file: key exchange, host key and user key algorithms.
+# The paths point to /tmp/harbor-ssh, where scripts/ssh-demo.sh creates the keys.
+
+Port 2222
+ListenAddress 127.0.0.1
+HostKey /tmp/harbor-ssh/ssh_host_ed25519_key
+PidFile /tmp/harbor-ssh/sshd.pid
+
+# CRYPTO: SSH key exchange (pinned, as in many hardening guides written before 2025)
+KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org
+# CRYPTO: SSH host key algorithm
+HostKeyAlgorithms ssh-ed25519
+# CRYPTO: SSH user key algorithm
+PubkeyAcceptedAlgorithms ssh-ed25519
+
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers harbor-admin
+AuthorizedKeysFile /tmp/harbor-ssh/authorized_keys
+StrictModes no
+LogLevel VERBOSE

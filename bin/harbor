@@ -1,0 +1,4 @@
+#!/bin/sh
+# The Harbor Ledger command. Works from any folder.
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHONPATH="$HERE/src${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m harbor_ledger "$@"

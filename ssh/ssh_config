@@ -1,0 +1,10 @@
+# Harbor Ledger admin access: the admin's SSH client settings.
+Host harbor-admin
+    HostName 127.0.0.1
+    Port 2222
+    User harbor-admin
+    # CRYPTO: SSH user key (ed25519)
+    IdentityFile /tmp/harbor-ssh/admin_ed25519
+    IdentitiesOnly yes
+    UserKnownHostsFile /tmp/harbor-ssh/known_hosts
+    StrictHostKeyChecking accept-new

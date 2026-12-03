@@ -1,0 +1,72 @@
+# Versions
+
+Every version in the lab image, why we chose it, and where we checked it. Checked on 2026-12-03.
+Re-check before recording a lecture and before each release of this repository.
+
+## In the lab image (`post-quantum-lab:1`)
+
+| Component | Version | How it gets into the image | Source checked |
+|---|---|---|---|
+| Base image | `python:3.12-slim-trixie` (Debian 13), pinned by digest `sha256:5b5fe805…c15016` | `FROM`, see `Dockerfile` | Docker Hub `python` official image |
+| Python | 3.12.16 | from the base image | [python.org downloads](https://www.python.org/downloads/): 3.12 is in its security-fix phase until 2028-10; 3.12.16 released 2026-10-25 |
+| OpenSSL | **3.5.10** (LTS), built from source with `enable-ssl-trace` | tarball from GitHub, SHA-256 checked in the `Dockerfile` | [Release strategy](https://openssl-library.org/policies/releasestrat/): 3.5 is the only current LTS, supported to 2030-04-08; 4.0 (to 2027-05-14) and 4.1 (to 2027-11-23) are not LTS; the next LTS is due in April 2027. [Downloads](https://openssl-library.org/source/): 3.5.10 released 2026-12-01. [SHA-256 file](https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz.sha256) |
+| OpenSSL PQC features | ML-KEM, ML-DSA, SLH-DSA; hybrid TLS groups; X25519MLKEM768 in the default key shares | in OpenSSL 3.5.0 and later | [OpenSSL 3.5 NEWS](https://github.com/openssl/openssl/blob/openssl-3.5/NEWS.md): "Support for PQC algorithms (ML-KEM, ML-DSA and SLH-DSA)"; "The default TLS keyshares have been changed to offer X25519MLKEM768 and X25519" |
+| OpenSSH | **10.6p2**, built from source against OpenSSL 3.5.10 | tarball from cdn.openbsd.org, SHA-256 checked in the `Dockerfile` | [Release notes](https://www.openssh.org/releasenotes.html): 10.6p2 released 2026-11-05. [release-10.6p2](https://www.openssh.org/txt/release-10.6p2) publishes `SHA256 (openssh-10.6p2.tar.gz) = muRIcgkM8vBrPPn/FH5/FvMJZxNAdj7S+ZJIOYrinVs=` (base64 of the hex value in the `Dockerfile`) |
+| OpenSSH PQC facts | `mlkem768x25519-sha256` default since 10.0 (2025-04-09); client warning for non-PQ key exchange since 10.1; `WarnWeakCrypto` in sshd since 10.6 | | [Release notes](https://www.openssh.org/releasenotes.html) |
+| pyca/cryptography | **51.0.0** (2026-12-01) | `pip install -r requirements.txt` (wheel) | [Changelog](https://cryptography.io/en/latest/changelog/), see below |
+| pyca wheel's OpenSSL | 4.1.1, bundled inside the wheel | — | Changelog 51.0.0: wheels compiled with OpenSSL 4.1.1 |
+| tshark (Wireshark) | 4.4.19 | Debian trixie package | `tshark --version` in the image |
+| tcpdump / libpcap | 4.99.5 / 1.10.5 | Debian trixie package | `tcpdump --version` in the image |
+| curl | 8.14.1, using OpenSSL 3.5.10 | Debian trixie package | `curl --version` in the image |
+| pytest | 9.2.0 | `requirements.txt` | PyPI |
+
+Debian packages (tshark, tcpdump, curl) come from Debian's trixie archive at build time, so a later build can get
+a newer patch release. The versions that matter for the course (OpenSSL, OpenSSH, Python, cryptography) are pinned.
+
+## Two OpenSSL libraries in the image, on purpose
+
+- The `openssl` command, Python's `ssl` module (Harbor Ledger's TLS servers), curl and OpenSSH all use
+  **OpenSSL 3.5.10** from `/opt/openssl` (`/etc/ld.so.conf.d/00-openssl.conf` puts it first).
+- `pyca/cryptography` uses the **OpenSSL 4.1.1** that is bundled inside its wheel. This is how most developers
+  get it with `pip install`, and it gives the same Python output on macOS, Linux and Windows.
+
+`make check` prints both.
+
+## pyca/cryptography and post-quantum algorithms
+
+From the [changelog](https://cryptography.io/en/latest/changelog/):
+
+- **47.0.0** (2026-04-24): ML-KEM and ML-DSA modules, but only with AWS-LC or BoringSSL ("Post-quantum algorithm
+  support requires AWS-LC or BoringSSL"). The 47.0.0 wheels use OpenSSL 4.0.0, so `pip install` users did not
+  get ML-KEM or ML-DSA yet.
+- **48.0.0** (2026-05-04): "Added support for ML-KEM key encapsulation and ML-DSA signing when using OpenSSL 3.5.0
+  or later" and "post-quantum algorithms are now available to users of our wheels". **This is the first version
+  that works after a plain `pip install`.**
+- 49.0.0 (2026-06-12): ML-DSA X.509 certificates, CSRs and CRLs; external mu (`sign_mu`, `verify_mu`).
+- 50.0.0 (2026-07-31): `MLDSAMuHasher`; X.509 verification accepts ML-DSA-44/65/87 by default.
+- 51.0.0 (2026-12-01): composite ML-DSA-44 + Ed25519 keys for OpenSSH (`ssh-mldsa44-ed25519`).
+- SLH-DSA: not in pyca/cryptography (no changelog entry up to 51.0.0). Use the OpenSSL CLI for SLH-DSA.
+
+ML-KEM parameter sets in pyca: 768 and 1024 (no 512). ML-DSA: 44, 65, 87.
+[ML-KEM docs](https://cryptography.io/en/latest/hazmat/primitives/asymmetric/mlkem/),
+[ML-DSA docs](https://cryptography.io/en/latest/hazmat/primitives/asymmetric/mldsa/).
+
+## Known interoperability detail
+
+OpenSSL 3.5 writes ML-KEM and ML-DSA **private** keys with both the seed and the expanded key by default.
+pyca/cryptography reads only the seed form ("ASN.1 parsing error: unexpected tag"). Public keys work both ways.
+To share a private key between the two, create it with:
+
+```
+openssl genpkey -algorithm ML-KEM-768 -provparam ml-kem.output_formats=seed-only -out key.pem
+```
+
+## Without Docker (best effort)
+
+| Tool | Where to get it | Notes |
+|---|---|---|
+| OpenSSL 3.5+ | macOS: `brew install openssl@3` (the formula follows the 3.5 LTS; `openssl@3.6` and `openssl@4` also exist). Linux: Debian 13 (trixie) ships 3.5; on other distributions check `openssl version` | macOS `/usr/bin/openssl` is LibreSSL and has no ML-KEM or ML-DSA |
+| Python 3.12+ | python.org, Homebrew, or your distribution | |
+| pyca/cryptography 51.0.0 | `pip install -r requirements.txt` | the wheel brings its own OpenSSL, so Python output matches the image |
+| OpenSSH 10.x | macOS: `brew install openssh`. Linux: your distribution | only `make ssh-demo` needs sshd |
+| tshark, tcpdump | Wireshark from wireshark.org (includes tshark); tcpdump is built into macOS | lab 3.6 needs root to capture; use the image for it |

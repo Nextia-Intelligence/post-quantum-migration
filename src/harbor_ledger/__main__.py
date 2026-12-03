@@ -1,0 +1,156 @@
+"""The `harbor` command. Run `harbor --help`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import sys
+import time
+from pathlib import Path
+
+from . import backups, pki, releases, services, state_dir, tls, tokens, webhooks
+from .data import PARTNERS, USERS
+
+
+def cmd_setup(args):
+    p = pki.setup(force=args.force)
+    print(f"Test PKI and keys in {p.root}")
+    for path in sorted(p.root.rglob("*")):
+        if path.is_file() and path.parent.name in ("pki", "keys"):
+            print(f"  {path.relative_to(p.root)}")
+
+
+def cmd_serve(args):
+    pki.setup()
+    api, payments = services.start(args.port, args.payments_port)
+    print(f"payments service (mTLS)  https://{pki.PAYMENTS_HOST}:{payments.server_address[1]}  (127.0.0.1)")
+    print(f"public API               https://{pki.API_HOST}:{api.server_address[1]}  (all interfaces)")
+    print("Ctrl+C to stop.", flush=True)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        print("stopped")
+
+
+def cmd_token(args):
+    if args.action == "issue":
+        print(tokens.issue(args.user, USERS[args.user]["role"]))
+    else:
+        print(json.dumps(tokens.verify(args.token), indent=2))
+
+
+def cmd_invoice(args):
+    """Act as a customer's client: get a token, call the public API over TLS."""
+    token = tokens.issue(args.user, USERS[args.user]["role"])
+    ctx = tls.api_client()
+    raw = socket.create_connection((args.host, args.port), timeout=5)
+    with ctx.wrap_socket(raw, server_hostname=pki.API_HOST) as tls_sock:
+        request = (f"GET /invoices/{args.invoice} HTTP/1.1\r\nHost: {pki.API_HOST}\r\n"
+                   f"Authorization: Bearer {token}\r\nConnection: close\r\n\r\n")
+        tls_sock.sendall(request.encode())
+        response = b""
+        while chunk := tls_sock.recv(65536):
+            response += chunk
+        print(f"TLS: {tls.describe(tls_sock)}, server certificate for {pki.API_HOST}", file=sys.stderr)
+    head, _, body = response.partition(b"\r\n\r\n")
+    print(head.split(b"\r\n")[0].decode(), file=sys.stderr)
+    print(body.decode(), end="")
+
+
+def cmd_release(args):
+    if args.action == "build":
+        path = releases.build()
+        print(f"{path}  sha256={releases.sha256(path)}")
+    elif args.action == "sign":
+        path = Path(args.file) if args.file else releases.build()
+        sig = releases.sign(path)
+        print(f"signed {path.name} -> {sig.name} ({sig.stat().st_size} bytes, RSA-3072 PSS SHA-256)")
+    else:
+        path = Path(args.file) if args.file else releases.build()
+        ok = releases.verify(path)
+        print(f"{path.name}: {'signature OK' if ok else 'BAD SIGNATURE'}")
+        sys.exit(0 if ok else 1)
+
+
+def cmd_backup(args):
+    if args.action == "create":
+        path = backups.create()
+        envelope = json.loads(path.read_text())
+        print(f"{path}")
+        print(f"  {envelope['header']['cipher']}, data key wrapped with {envelope['header']['key_wrap']}")
+    else:
+        records = backups.restore(Path(args.file))
+        print(f"restored {len(records['invoices'])} invoices and {len(records['payments'])} payments from {args.file}")
+
+
+def cmd_webhook(args):
+    secret = webhooks.secret_for(args.partner)
+    if args.action == "sign":
+        body = webhooks.event(args.invoice)
+        print(f"POST {PARTNERS[args.partner]['url']}")
+        print(f"{webhooks.HEADER}: {webhooks.sign(body, secret)}")
+        print(body.decode())
+    else:
+        try:
+            webhooks.verify(args.body.encode(), args.header, secret)
+            print("webhook signature OK")
+        except webhooks.WebhookError as exc:
+            print(f"webhook rejected: {exc}")
+            sys.exit(1)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="harbor", description="Harbor Ledger, the invoicing service of the course.")
+    sub = parser.add_subparsers(required=True)
+
+    s = sub.add_parser("setup", help="create the test PKI and keys in state/")
+    s.add_argument("--force", action="store_true", help="replace existing keys")
+    s.set_defaults(func=cmd_setup)
+
+    s = sub.add_parser("serve", help="run the public API and the payments service")
+    s.add_argument("--port", type=int, default=services.API_PORT)
+    s.add_argument("--payments-port", type=int, default=services.PAYMENTS_PORT)
+    s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("token", help="issue or verify a session token (JWT, ES256)")
+    s.add_argument("action", choices=["issue", "verify"])
+    s.add_argument("token", nargs="?")
+    s.add_argument("--user", default="ana.costa@harborledger.example", choices=sorted(USERS))
+    s.set_defaults(func=cmd_token)
+
+    s = sub.add_parser("invoice", help="fetch an invoice from the running API")
+    s.add_argument("invoice", nargs="?", default="INV-2041")
+    s.add_argument("--user", default="ana.costa@harborledger.example", choices=sorted(USERS))
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=services.API_PORT)
+    s.set_defaults(func=cmd_invoice)
+
+    s = sub.add_parser("release", help="build, sign or verify a release file (RSA-3072)")
+    s.add_argument("action", choices=["build", "sign", "verify"])
+    s.add_argument("file", nargs="?")
+    s.set_defaults(func=cmd_release)
+
+    s = sub.add_parser("backup", help="create or restore an encrypted backup (AES-128-GCM + RSA-OAEP)")
+    s.add_argument("action", choices=["create", "restore"])
+    s.add_argument("file", nargs="?")
+    s.set_defaults(func=cmd_backup)
+
+    s = sub.add_parser("webhook", help="sign or verify a partner webhook (HMAC-SHA256)")
+    s.add_argument("action", choices=["sign", "verify"])
+    s.add_argument("--partner", default="tidewater")
+    s.add_argument("--invoice", default="INV-2041")
+    s.add_argument("--body")
+    s.add_argument("--header")
+    s.set_defaults(func=cmd_webhook)
+
+    args = parser.parse_args(argv)
+    if args.func not in (cmd_setup, cmd_serve) and not pki.paths().api_server_cert.exists():
+        print(f"No keys in {state_dir()}. Run `harbor setup` first.", file=sys.stderr)
+        sys.exit(2)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

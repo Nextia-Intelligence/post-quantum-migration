@@ -1,0 +1,96 @@
+# Harbor Ledger: post-quantum migration
+
+The code for the course *Post-Quantum Cryptography for Developers*. Harbor Ledger is a small invoicing
+service. It keeps invoices and payment records for ten years, so anything recorded from its traffic or
+backups today must stay secret long after a large quantum computer could exist.
+
+In this repository Harbor Ledger starts with classical cryptography everywhere. During the course you
+find each use, rank it, and move it to post-quantum or hybrid algorithms.
+
+All companies, people and domains in this project are fictional.
+
+## What you need
+
+- Docker (Docker Desktop on macOS and Windows), about 600 MB of disk for the image.
+- `make` and Git.
+
+The lab image has OpenSSL 3.5 LTS, OpenSSH 10, Python 3.12 and pyca/cryptography with ML-KEM and ML-DSA.
+macOS ships LibreSSL as `/usr/bin/openssl`, which has no post-quantum algorithms, so the image is how
+everyone gets the same output as the videos. Versions and sources: [VERSIONS.md](VERSIONS.md).
+
+## Set up (3 commands)
+
+```
+make build    # once, about 2 minutes
+make check    # tool versions; ends with "Environment OK"
+make test     # all tests pass
+```
+
+Then:
+
+```
+make demo     # Harbor Ledger end to end: TLS, mTLS, tokens, release signing, backups, webhooks
+make smoke    # ML-KEM and ML-DSA in the OpenSSL CLI and in Python
+make serve    # run it yourself: https://127.0.0.1:8443/health (Ctrl+C to stop)
+make shell    # a shell in the image; try `harbor --help` and `openssl version`
+```
+
+Each `make` target starts a container and removes it when it finishes. Your files stay in this folder;
+keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
+
+## Harbor Ledger
+
+| Part | Cryptography today | Where |
+|---|---|---|
+| Public API (HTTPS) | TLS 1.3, X25519 key exchange, ECDSA P-256 certificate | `src/harbor_ledger/tls.py`, `pki.py` |
+| Service to service | mTLS to the payments service, RSA-2048 certificates | `tls.py`, `pki.py`, `services.py` |
+| Session tokens | JWT signed with ES256 (ECDSA P-256) | `tokens.py` |
+| Release signing | RSA-3072, PSS, SHA-256 | `releases.py` |
+| Backups | AES-128-GCM, data key wrapped with RSA-2048 OAEP | `backups.py` |
+| Partner webhooks | HMAC-SHA256 | `webhooks.py` |
+| Admin access | SSH, ed25519 keys, curve25519-sha256 key exchange | `ssh/sshd_config`, `ssh/ssh_config` |
+
+Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`.
+
+```
+src/harbor_ledger/
+  __main__.py     the harbor command (bin/harbor)
+  data.py         invoices INV-2041 to INV-2043, payments, users, partners
+  pki.py          test certificate authorities and every key (harbor setup)
+  tls.py          TLS settings for the API and the payments service
+  services.py     the public API (port 8443) and the payments service (port 9443, mTLS)
+  tokens.py       JWT session tokens
+  releases.py     release build and signing
+  backups.py      encrypted backups
+  webhooks.py     signed partner webhooks
+ssh/              admin SSH server and client settings
+scripts/          what the make targets run
+labs/             one folder per section with labs
+tests/            the tests
+```
+
+## One tag per section
+
+Check out the code as it is at the end of a section, for example `git checkout s03`. Where a lab has steps
+for you, the solution is on `sNN-solution`.
+
+| Tag | Section | What it adds |
+|---|---|---|
+| `s00` | Welcome | the lab image and Harbor Ledger, before the migration |
+
+## Without Docker (best effort)
+
+You need OpenSSL 3.5 or newer on your `PATH` and Python 3.12 or newer. On macOS:
+
+```
+brew install openssl@3
+export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+make check LOCAL=1
+make test LOCAL=1
+```
+
+Python output matches the image (the cryptography wheel brings its own OpenSSL). OpenSSL CLI output can
+differ in small ways with a different OpenSSL version. The packet-capture lab needs root and tshark, so use
+the image for it.
