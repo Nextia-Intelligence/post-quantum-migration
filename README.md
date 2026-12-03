@@ -21,7 +21,7 @@ everyone gets the same output as the videos. Versions and sources: [VERSIONS.md]
 ## Set up (3 commands)
 
 ```
-make build    # once, about 2 minutes
+make build    # once, a few minutes (OpenSSL and OpenSSH are built from source)
 make check    # tool versions; ends with "Environment OK"
 make test     # all tests pass
 ```
