@@ -1,0 +1,43 @@
+# Semgrep rules for code whose algorithms come from configuration (Harbor Ledger after section 11).
+#
+# After the refactor in lecture 11.2 the algorithm names live in config/crypto-policy.toml, and the key types in
+# the registry dict of src/harbor_ledger/crypto_policy.py ({"ML-DSA-65": mldsa.MLDSA65PrivateKey.generate, ...}),
+# where nothing calls .generate(). The rules in crypto.yml look for calls and Python literals, so they miss both.
+# These rules find nothing in code that has no policy file or registry (tag s10 and earlier).
+
+rules:
+  - id: registry-mlkem-key
+    languages: [python]
+    severity: INFO
+    message: "ML-KEM-$N: key type in the algorithm registry (post-quantum key encapsulation)"
+    patterns:
+      - pattern-inside: "{..., $NAME: $CLS.generate, ...}"
+      - pattern: $CLS.generate
+      - metavariable-regex:
+          metavariable: $CLS
+          regex: ^(\w+\.)?MLKEM(?<N>\d+)PrivateKey$
+    metadata:
+      cbom: {asset: algorithm, primitive: kem, family: ML-KEM, functions: [keygen, encapsulate, decapsulate]}
+
+  - id: registry-mldsa-key
+    languages: [python]
+    severity: INFO
+    message: "ML-DSA-$N: key type in the algorithm registry (post-quantum signature)"
+    patterns:
+      - pattern-inside: "{..., $NAME: $CLS.generate, ...}"
+      - pattern: $CLS.generate
+      - metavariable-regex:
+          metavariable: $CLS
+          regex: ^(\w+\.)?MLDSA(?<N>\d+)PrivateKey$
+    metadata:
+      cbom: {asset: algorithm, primitive: signature, family: ML-DSA, functions: [keygen, sign, verify]}
+
+  - id: policy-tls-group
+    languages: [generic]
+    severity: WARNING
+    message: "TLS group $GROUP: in the crypto policy file (quantum-vulnerable unless MLKEM)"
+    paths:
+      include: ["**/crypto-policy.toml"]
+    pattern-regex: '"(?P<GROUP>(?:X25519|X448|SecP256r1|SecP384r1)?MLKEM\d+|X25519|X448|P-256|P-384|P-521)"'
+    metadata:
+      cbom: {asset: algorithm, primitive: key-agree, family: ECDH, functions: [keygen]}

@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-TARGETS = ["src", "ssh", "scripts"]
+# config/ holds the crypto policy from section 11 on; it does not exist before that.
+TARGETS = [t for t in ("src", "ssh", "scripts", "config") if (REPO / t).exists()]
 NEAR = 2  # lines: a marker "covers" a finding on the same line or up to two lines below it
 
 

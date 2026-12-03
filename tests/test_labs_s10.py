@@ -42,12 +42,26 @@ def test_verify_claims_flags_invented_and_misplaced_rows():
     assert "== 8 rows" in out
     assert "NOT FOUND  src/harbor_ledger/tokens.py:16" in out          # "import jwt": not in the code
     assert "WRONG LINE src/harbor_ledger/webhooks.py:30" in out         # hmac.new is on another line
-    assert "check: 1024 is not on this line" in out                    # ML-KEM-1024 claimed, key size not on the line
+
+
+def test_verify_claims_flags_a_key_size_that_is_not_on_the_line(tmp_path):
+    """A row whose evidence is on the right line but whose key size is not (ML-KEM-1024 claimed for a call that
+    names no size). Built from the current source, so it holds whatever line the call is on."""
+    evidence = "shared_secret, kem_ciphertext = public_key.encapsulate()"
+    lines = (REPO / "src/harbor_ledger/backups.py").read_text().splitlines()
+    line = next(i for i, text in enumerate(lines, 1) if evidence in text)
+    answer = tmp_path / "answer.md"
+    answer.write_text(f"| src/harbor_ledger/backups.py:{line} | ML-KEM-1024 | wraps the backup data key | `{evidence}` |\n")
+    out = run("python3", "labs/s10/verify_claims.py", str(answer))
+    assert f"CONFIRMED  src/harbor_ledger/backups.py:{line}" in out
+    assert "check: 1024 is not on this line" in out
 
 
 @pytest.mark.skipif(not shutil.which("semgrep"), reason="needs Semgrep (make test IMAGE=post-quantum-lab:2)")
 def test_semgrep_rules_find_the_public_key_code():
     out = run("python3", "labs/s10/scan_code.py")
+    # Before section 11 these are literals and calls in the code; after it, the key types sit in the registry of
+    # crypto_policy.py and the TLS groups in config/crypto-policy.toml (rules/policy.yml). Same names either way.
     for expected in ("ML-KEM-768", "ML-DSA-65", "X25519MLKEM768", "RSA-2048", "RSA-3072", "EC SECP256R1", "RSA-OAEP", "RSA-PSS",
                      "ECDSA-SHA256", "SSH key ssh-ed25519"):
         assert expected in out, expected
