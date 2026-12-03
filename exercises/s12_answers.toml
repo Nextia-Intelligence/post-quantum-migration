@@ -1,9 +1,9 @@
 # Exercise 12, part A. Fill in each answer from the output of the labs.
 # Use the names exactly as the labs print them.
 
-first_in_backlog = ""                 # lab 12.1, the id of the legacy entry, e.g. "api-cert-ecdsa"
-internal_mtls_score = 0               # lab 12.1
-bookworm_python_openssl = ""          # lab 12.2, e.g. "1.1.1"
-canary_failures = 0                   # lab 12.3, step 2
-canary_error = ""                     # lab 12.3, step 2, e.g. "WRONG_VERSION_NUMBER"
-strict_client_group = ""              # lab 12.3, step 4 at 100%, e.g. "x25519"
+first_in_backlog = "backup-v1-restore" # lab 12.1, the id of the legacy entry, e.g. "api-cert-ecdsa"
+internal_mtls_score = 5               # lab 12.1
+bookworm_python_openssl = "3.0.22"    # lab 12.2, e.g. "1.1.1"
+canary_failures = 4                   # lab 12.3, step 2
+canary_error = "NO_SUITABLE_KEY_SHARE" # lab 12.3, step 2, e.g. "WRONG_VERSION_NUMBER"
+strict_client_group = "SecP384r1MLKEM1024" # lab 12.3, step 4 at 100%, e.g. "x25519"

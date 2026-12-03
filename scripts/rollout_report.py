@@ -57,7 +57,11 @@ def verdict(stable: Counts, canary: Counts, min_connections: int = 10) -> str | 
     - "roll back": the canary's failure rate is more than 1 percentage point above the stable failure rate.
     - "ramp up": otherwise.
     """
-    return None  # TODO (exercise 12, part B)
+    if canary.connections < min_connections:
+        return "wait"
+    if canary.failure_rate > stable.failure_rate + 1.0:
+        return "roll back"
+    return "ramp up"
 
 
 def report(lines) -> str:
