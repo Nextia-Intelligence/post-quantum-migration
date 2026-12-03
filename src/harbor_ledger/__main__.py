@@ -27,8 +27,8 @@ def cmd_serve(args):
     api, payments = services.start(args.port, args.payments_port)
     print(f"payments service (mTLS)  https://{pki.PAYMENTS_HOST}:{payments.server_address[1]}  (127.0.0.1)")
     print(f"public API               https://{pki.API_HOST}:{api.server_address[1]}  (all interfaces)")
-    print("Ctrl+C to stop. SIGHUP reloads the API certificate and the rollout flag (kill -HUP <pid>).", flush=True)
-    signal.signal(signal.SIGHUP, lambda *_: services.reload_api(api))
+    print("Ctrl+C to stop. SIGHUP reloads the certificates and the rollout flag (kill -HUP <pid>).", flush=True)
+    signal.signal(signal.SIGHUP, lambda *_: (services.reload_api(api), services.reload_payments(payments)))
     try:
         while True:
             time.sleep(3600)
@@ -91,14 +91,14 @@ def cmd_backup(args):
         print(f"  {envelope['header']['cipher']}, data key wrapped with {envelope['header']['key_wrap']}")
     elif not args.file:
         sys.exit(f"harbor backup {args.action}: give the backup file")
-    elif args.action == "restore":
-        records = backups.restore(Path(args.file))
+    else:
+        try:
+            records = backups.restore(Path(args.file))
+        except ValueError as exc:
+            print(f"restore refused: {exc}", file=sys.stderr)
+            sys.exit(1)
         fmt = json.loads(Path(args.file).read_text())["header"]["format"]
         print(f"restored {len(records['invoices'])} invoices and {len(records['payments'])} payments from {args.file} ({fmt})")
-    else:
-        path = backups.upgrade(Path(args.file))
-        print(f"{args.file} -> {path}")
-        print(f"  now {backups.FORMAT}: {backups.DATA_CIPHER}, data key wrapped with {backups.KEY_WRAP}")
 
 
 def cmd_policy(args):
@@ -120,6 +120,19 @@ def cmd_keys(args):
             old, new = rotation.rotate_api_cert()
             print(f"API certificate rotated: serial {old}… -> {new}…")
             print("  a running server picks it up on SIGHUP (kill -HUP <pid>)")
+        elif args.action == "publish" and args.what == "internal-ca":
+            bundle = rotation.publish_internal_ca()
+            print(f"internal trust bundle now has {len(bundle)} CAs:")
+            for ca in bundle:
+                print(f"  {ca}")
+            print("  the payments service trusts both after SIGHUP; the API's client side at its next call")
+        elif args.action == "rotate" and args.what in rotation.INTERNAL_CERTS:
+            old, new = rotation.rotate_internal_cert(args.what)
+            print(f"{args.what} rotated: {old} -> {new}")
+            print("  the old pair stays as *.previous until you retire the old CA")
+        elif args.action == "retire" and args.what == "internal-ca":
+            for ca in rotation.retire_internal_ca():
+                print(f"retired from the internal trust bundle: {ca}")
         else:
             sys.exit(f"harbor keys {args.action} {args.what}: not supported")
     except rotation.RotationError as exc:
@@ -159,9 +172,9 @@ def main(argv=None):
     s = sub.add_parser("policy", help="print the cryptographic choices (config/crypto-policy.toml)")
     s.set_defaults(func=cmd_policy)
 
-    s = sub.add_parser("keys", help="rotate a key or certificate without downtime, or retire the previous key")
-    s.add_argument("action", choices=["rotate", "retire"])
-    s.add_argument("what", choices=["tokens", "api-cert"])
+    s = sub.add_parser("keys", help="rotate keys and certificates without downtime: publish, rotate (switch), retire")
+    s.add_argument("action", choices=["publish", "rotate", "retire"])
+    s.add_argument("what", choices=["tokens", "api-cert", "internal-ca", "payments-cert", "api-client-cert"])
     s.add_argument("--force", action="store_true", help="retire: do not wait for the overlap window")
     s.set_defaults(func=cmd_keys)
 
@@ -184,8 +197,8 @@ def main(argv=None):
     s.add_argument("--allow-legacy", action="store_true", help="verify: accept the RSA signature if there is no ML-DSA one")
     s.set_defaults(func=cmd_release)
 
-    s = sub.add_parser("backup", help="create, restore or upgrade an encrypted backup (AES-256-GCM + ML-KEM-768)")
-    s.add_argument("action", choices=["create", "restore", "upgrade"])
+    s = sub.add_parser("backup", help="create or restore an encrypted backup (AES-256-GCM + ML-KEM-768)")
+    s.add_argument("action", choices=["create", "restore"])
     s.add_argument("file", nargs="?")
     s.set_defaults(func=cmd_backup)
 

@@ -1,6 +1,7 @@
 """The two services: the public API (HTTPS) and the internal payments service (mTLS).
 
-Standard library only: http.server for the servers, http.client for the internal call.
+Standard library for the servers (http.server) and the internal call (http.client); pyca/cryptography only to name
+the key type of a client certificate in the log.
 The TLS settings are in tls.py, the tokens in tokens.py.
 """
 
@@ -14,6 +15,8 @@ import ssl
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from cryptography import x509
 
 from . import __version__, crypto_policy, pki, tls, tokens
 from .data import INVOICES, PAYMENTS
@@ -101,6 +104,10 @@ class JSONHandler(BaseHTTPRequestHandler):
 # ------------------------------------------------------------------ payments service (internal, mTLS)
 
 class PaymentsHandler(JSONHandler):
+    def log_message(self, fmt, *args):  # section 13: which client certificate came in, and its key type
+        log(self.server.name, f"{self.command} {self.path} -> {args[1]} ({tls.describe(self.connection)}) "
+                              f"client {tls.peer_name(self.connection)} ({tls.peer_key_type(self.connection)})")
+
     def do_GET(self):
         caller = tls.peer_name(self.connection)
         if caller != pki.API_CLIENT_NAME:  # TLS already checked the chain; this checks who it is
@@ -205,6 +212,24 @@ def reload_api(api: TLSServer) -> None:
     """SIGHUP: the API certificate (section 11.4) and the rollout flag (section 12.3)."""
     reload_api_certificate(api)
     apply_rollout(api)
+
+
+def reload_payments(payments: TLSServer) -> bool:
+    """SIGHUP (section 13): the payments service's certificate and the internal trust bundle, for new connections.
+
+    Rotating the internal chain (rotation.py) changes these files three times: publish (a second CA in the trust
+    bundle), switch (a certificate from the new CA), retire (the old CA leaves the bundle). The API's client side
+    reads the files for every call, so only the payments server needs the signal. Broken files: keep the old context.
+    """
+    try:
+        context = tls.payments_server()
+    except (ssl.SSLError, OSError, ValueError) as exc:
+        log(payments.name, f"certificate reload failed, still serving the old certificate: {exc}")
+        return False
+    payments.context = context
+    cert = x509.load_pem_x509_certificate(pki.paths().payments_cert.read_bytes())
+    log(payments.name, f"certificate reloaded: {pki.key_type(cert.public_key())}; trusts: {', '.join(pki.internal_trust())}")
+    return True
 
 
 def start(api_port: int = API_PORT, payments_port: int = PAYMENTS_PORT, api_host: str = "0.0.0.0"):

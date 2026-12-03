@@ -5,6 +5,7 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import tomllib
 import sys
 from pathlib import Path
 
@@ -57,7 +58,7 @@ def test_switching_tokens_to_ml_dsa_87_is_a_config_change(tmp_path):
     policy = tmp_path / "policy.toml"
     policy.write_text((REPO / "config/crypto-policy.toml").read_text()
                       .replace('sign = "ML-DSA-65"                    #', 'sign = "ML-DSA-87"                    #')
-                      .replace('accept = ["ML-DSA-65", "ES256"]', 'accept = ["ML-DSA-87", "ML-DSA-65", "ES256"]'))
+                      .replace('accept = ["ML-DSA-65"]', 'accept = ["ML-DSA-87", "ML-DSA-65"]'))
     old_token = tokens.issue("ana.costa@harborledger.example", "accountant")
     code = ("from harbor_ledger import pki, tokens; pki.setup(); import sys; t = tokens.issue('ana.costa@harborledger.example', 'accountant');"
             "print(tokens.JWT_ALG, len(t)); tokens.verify(t); tokens.verify(sys.argv[1]); print('both verify')")
@@ -96,7 +97,7 @@ def test_sha1_in_code_fails_even_with_a_legacy_entry(repo_copy):
 
 
 def test_an_algorithm_in_a_new_place_needs_its_own_entry(repo_copy):
-    """ES256 is allowed in tokens.py during the transition, not anywhere else."""
+    """ECDSA is allowed for the API certificate (a policy setting), not as code in another file."""
     edit(repo_copy / "src/harbor_ledger/webhooks.py", 'HEADER = "Harbor-Signature"', 'HEADER = "Harbor-Signature"\nSIGNER = "ES256"')
     r = check(repo_copy)
     assert any("FAIL" in line and "webhooks.py" in line and "ECDSA" in line for line in r.lines)
@@ -109,16 +110,28 @@ def test_comments_and_docstrings_are_not_code(repo_copy):
 
 
 def test_an_expired_legacy_entry_fails():
-    r = check(REPO, today=dt.date(2027, 4, 1))
+    r = check(REPO, today=dt.date(2027, 7, 1))
     failed = [line for line in r.lines if "FAIL" in line]
-    assert failed and all("es256-transition expired on 2027-03-31" in line for line in failed)
+    assert failed and all("release-rsa-signature expired on 2027-06-30" in line for line in failed)
 
 
 def test_a_legacy_entry_cannot_outlive_nist_ir_8547(repo_copy):
     edit(repo_copy / "config/crypto-rules.toml", "expires = 2027-12-31\n\n[[legacy]]\nid = \"release-rsa-signature\"",
          "expires = 2031-06-30\n\n[[legacy]]\nid = \"release-rsa-signature\"")
     r = check(repo_copy)
-    assert any("backup-v1-restore" in line and "after 2030-12-31" in line for line in r.lines)
+    assert any("x25519-fallback" in line and "after 2030-12-31" in line for line in r.lines)
+
+
+def test_the_four_backlog_entries_are_gone_and_the_watch_list_has_review_dates():
+    """Section 13: only the watch list is left, and every entry says when we look at it again."""
+    rules = tomllib.loads((REPO / "config/crypto-rules.toml").read_text())
+    entries = {e["id"]: e for e in rules["legacy"]}
+    assert set(entries) == {"x25519-fallback", "release-rsa-signature", "api-cert-ecdsa"}
+    assert all(isinstance(e["review"], dt.date) and e["review"] <= e["expires"] and e.get("waits_for") for e in entries.values())
+    out = subprocess.run([sys.executable, str(REPO / "scripts/crypto_check.py"), "--today", "2026-12-03"],
+                         capture_output=True, text=True).stdout
+    assert "Watch list: why each legacy entry stays" in out and "review 2027-03-31" in out
+    assert "== PASS: 3 legacy entries in use; next expiry: release-rsa-signature on 2027-06-30" in out
 
 
 def test_the_command_line_exit_code(repo_copy):

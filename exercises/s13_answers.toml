@@ -1,0 +1,11 @@
+# Exercise 13, part A. Fill in each answer from the output of the capstone labs and make capstone.
+# Use the names exactly as the labs print them.
+
+upgraded_backups = 0              # capstone-backups, step 2
+still_rsa_wrapped = ""            # capstone-backups, step 4, a file name, e.g. "ledger-2025-10.v2.json"
+es256_rejected_because = ""       # capstone-tokens, e.g. "token expired"
+early_retire_blocked_by = ""      # capstone-mtls, step 2, a file name, e.g. "payments-server.crt"
+failed_calls = -1                 # capstone-mtls, step 5
+phase3_host_key_algorithm = ""    # capstone-ssh, phase 3, e.g. "ssh-ed25519"
+earliest_review = ""              # make capstone (crypto-check), the id of a legacy entry
+quantum_vulnerable_left = 0       # make capstone (CBOM)

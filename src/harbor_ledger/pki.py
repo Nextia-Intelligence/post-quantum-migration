@@ -1,13 +1,14 @@
 """The test PKI and every long-term key Harbor Ledger uses.
 
 Cryptography in this file (the algorithms come from config/crypto-policy.toml since section 11; today):
-- Public API certificate chain: ECDSA P-256 keys, signed with ECDSA-SHA256.
-- Internal (service-to-service) chain for mTLS: RSA-2048 keys, signed with RSA PKCS#1 v1.5 SHA-256.
-- JWT signing key: ML-DSA-65 (section 7). The old ECDSA P-256 (ES256) key stays, only to verify tokens issued
-  before the switch.
+- Public API certificate chain: ECDSA P-256 keys, signed with ECDSA-SHA256 (until public CAs and browsers use
+  ML-DSA certificates: legacy entry api-cert-ecdsa).
+- Internal (service-to-service) chain for mTLS: ML-DSA-65 keys and signatures (section 13; RSA-2048 before).
+  The CA key is kept in pki/internal-ca.key, so the chain can be rotated (rotation.py).
+- JWT signing key: ML-DSA-65 (section 7). The ES256 key of the transition was deleted in section 13.
 - Release signing key: ML-DSA-65 (section 7). The old RSA-3072 key still signs a second, legacy signature for
-  customers whose verifiers are not upgraded yet.
-- Backup key-wrapping key: ML-KEM-768 (section 6). The old RSA-2048 key is kept, only to restore old backups.
+  customers whose verifiers are not upgraded yet (legacy entry release-rsa-signature).
+- Backup key-wrapping key: ML-KEM-768 (section 6). The RSA-2048 key for v1 backups was deleted in section 13.
 - Webhook secret: 32 random bytes per partner.
 
 `harbor setup` writes everything to state/ (never committed). Keys are not encrypted on disk:
@@ -57,11 +58,6 @@ def new_release_mldsa_key():
     return crypto_policy.new_key(POLICY["releases"]["sign"])
 
 
-# CRYPTO: legacy JWT signing key for ES256 (ECDSA P-256): verifies tokens issued before section 7
-def new_jwt_key():
-    return crypto_policy.new_token_key("ES256")
-
-
 # CRYPTO: legacy release signing key (RSA-3072): the second signature for old verifiers
 def new_release_key():
     return crypto_policy.new_key("RSA-3072")
@@ -70,11 +66,6 @@ def new_release_key():
 # CRYPTO: backup key-wrapping key (ML-KEM-768, saved in the seed form that OpenSSL and pyca both read)
 def new_backup_kem_key():
     return crypto_policy.new_key("ML-KEM-768")
-
-
-# CRYPTO: legacy backup key-wrapping key (RSA-2048): kept only to restore backups made before section 6
-def new_backup_wrap_key():
-    return crypto_policy.new_key("RSA-2048")
 
 
 # CRYPTO: hash used in every certificate signature: policy pki.cert_hash
@@ -101,21 +92,18 @@ class Paths:
             "api_ca_key": "pki/api-ca.key",
             "api_server_cert": "pki/api-server.crt",
             "api_server_key": "pki/api-server.key",
-            "internal_ca_cert": "pki/internal-ca.crt",
+            "internal_ca_cert": "pki/internal-ca.crt",   # the internal trust bundle: one CA, two during a rotation
+            "internal_ca_key": "pki/internal-ca.key",    # the key of the CA that issues internal certificates now
             "payments_cert": "pki/payments-server.crt",
             "payments_key": "pki/payments-server.key",
             "api_client_cert": "pki/api-client.crt",
             "api_client_key": "pki/api-client.key",
-            "jwt_key": "keys/jwt-es256.key",
-            "jwt_pub": "keys/jwt-es256.pub",
             "release_key": "keys/release-rsa3072.key",
             "release_pub": "keys/release-rsa3072.pub",
             "jwt_mldsa_key": f"keys/jwt-{crypto_policy.file_tag(POLICY['tokens']['sign'])}.key",
             "jwt_mldsa_pub": f"keys/jwt-{crypto_policy.file_tag(POLICY['tokens']['sign'])}.pub",
             "release_mldsa_key": f"keys/release-{crypto_policy.file_tag(POLICY['releases']['sign'])}.key",
             "release_mldsa_pub": f"keys/release-{crypto_policy.file_tag(POLICY['releases']['sign'])}.pub",
-            "backup_key": "keys/backup-wrap-rsa2048.key",
-            "backup_pub": "keys/backup-wrap-rsa2048.pub",
             "backup_kem_key": "keys/backup-wrap-mlkem768.key",
             "backup_kem_pub": "keys/backup-wrap-mlkem768.pub",
         }
@@ -140,6 +128,22 @@ class Paths:
 
 def paths(root: Path | None = None) -> Paths:
     return Paths(Path(root) if root else state_dir())
+
+
+def key_type(public_key) -> str:
+    """How logs and labs name a key: "ML-DSA-65", "ECDSA P-256", or the family and size of anything older."""
+    if isinstance(public_key, crypto_policy.ML_DSA_KEYS):
+        return "ML-DSA-" + type(public_key).__name__[5:7]          # MLDSA65PublicKey -> ML-DSA-65
+    curve = getattr(getattr(public_key, "curve", None), "name", None)
+    if curve:
+        return {"secp256r1": "ECDSA P-256", "secp384r1": "ECDSA P-384"}.get(curve, curve)
+    family = type(public_key).__name__.replace("PublicKey", "").replace("PrivateKey", "").lstrip("_")
+    return f"{family}-{public_key.key_size}" if hasattr(public_key, "key_size") else family
+
+
+def internal_ca_name(key_type: str | None = None) -> str:
+    """The internal CA's name says its key type, so two CAs in the trust bundle during a rotation are told apart."""
+    return f"Harbor Ledger Internal CA ({key_type or POLICY['pki']['internal_key']})"
 
 
 def _name(common_name: str) -> x509.Name:
@@ -234,12 +238,13 @@ def setup(root: Path | None = None, *, force: bool = False) -> Paths:
 
     # Internal: Harbor Ledger Internal CA -> payments server and the API's client certificate
     int_ca_key = new_internal_key()
-    int_ca = _ca("Harbor Ledger Internal CA", int_ca_key, days=3650)
+    int_ca = _ca(internal_ca_name(), int_ca_key, days=3650)
     pay_key = new_internal_key()
     pay_cert = _leaf(PAYMENTS_HOST, pay_key, int_ca, int_ca_key, dns=[PAYMENTS_HOST, "localhost"], server=True)
     cli_key = new_internal_key()
     cli_cert = _leaf(API_CLIENT_NAME, cli_key, int_ca, int_ca_key, dns=[API_CLIENT_NAME], server=False)
     _write_cert(p.internal_ca_cert, int_ca)
+    _write_key(p.internal_ca_key, int_ca_key)  # section 13: kept so the internal chain can be rotated
     _write_cert(p.payments_cert, pay_cert)
     _write_key(p.payments_key, pay_key)
     _write_cert(p.api_client_cert, cli_cert)
@@ -256,9 +261,7 @@ def setup(root: Path | None = None, *, force: bool = False) -> Paths:
 
 def _application_keys(p: Paths, only_missing: bool = False) -> None:
     for key_path, pub_path, make in (
-        (p.jwt_key, p.jwt_pub, new_jwt_key),
         (p.release_key, p.release_pub, new_release_key),
-        (p.backup_key, p.backup_pub, new_backup_wrap_key),
         (p.backup_kem_key, p.backup_kem_pub, new_backup_kem_key),
     ):
         if only_missing and key_path.exists():
@@ -291,3 +294,9 @@ def load_private_key(path: Path):
 
 def load_public_key(path: Path):
     return serialization.load_pem_public_key(path.read_bytes())
+
+
+def internal_trust(root: Path | None = None) -> list[str]:
+    """The names of the CAs in the internal trust bundle (pki/internal-ca.crt)."""
+    certs = x509.load_pem_x509_certificates(paths(root).internal_ca_cert.read_bytes())
+    return [c.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value for c in certs]

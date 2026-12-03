@@ -43,10 +43,8 @@ def test_lab_7_2_pki_and_handshakes():
 
 def test_lab_7_3_tokens():
     out = run("python3", "labs/s07/tokens/tokens_lab.py")
-    assert '"alg":"ML-DSA-65"' in out
-    assert "signature  3,309 bytes -> 4,412 characters" in out
-    assert "does NOT fit in 4,096 bytes (ML-DSA-65)" in out
-    assert out.count("accepted") >= 2 and "rejected: unexpected algorithm 'none'" in out
+    # Section 13 ended the ES256 transition this lab shows; it says so and where to run it as recorded.
+    assert "git checkout s07-solution" in out and "accepts ES256 tokens" in out
 
 
 def test_manifest_exercise_imports():

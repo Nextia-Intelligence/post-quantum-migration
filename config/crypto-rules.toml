@@ -33,68 +33,42 @@ not_scanned = ["scripts/crypto_check.py"]           # the checker names every al
 
 # ---------------------------------------------------------------------------------------------------------------
 # Legacy: documented exceptions. Each one says what it allows (policy settings, and algorithm families in which
-# files), why, who owns it, and when it expires. After that date the check fails until someone removes the use
-# or renews the entry with a new review.
+# files), why, who owns it, when we look at it again (review), and when it expires. After the expiry date the check
+# fails until someone removes the use or renews the entry with a new review.
+#
+# Section 13 (the capstone) removed backup-v1-restore, es256-transition, internal-mtls-rsa and ssh-ed25519-keys:
+# the work was ours to do, and it is done. The three entries below wait for people and products we do not control
+# (the watch list of the migration plan, lecture 12.4).
 
 [[legacy]]
-id = "es256-transition"
-why = "Tokens signed with ES256 before section 7. They expire one hour after the switch."
+id = "x25519-fallback"
+why = "Clients that do not offer a post-quantum group yet still connect with X25519."
+waits_for = "clients: the share of X25519 handshakes (scripts/rollout_report.py) must be near zero first"
 owner = "api team"
-settings = ["tokens.accept=ES256"]
-uses = ["ECDSA"]
-files = ["src/harbor_ledger/tokens.py", "src/harbor_ledger/pki.py"]
-expires = 2027-03-31
-
-[[legacy]]
-id = "backup-v1-restore"
-why = "Backups made before section 6 (AES-128-GCM, RSA-OAEP). Restore only; run `harbor backup upgrade` on each."
-owner = "platform team"
-settings = ["backups.read=harbor-backup-v1"]
-uses = ["RSA", "AES-128"]
-files = ["src/harbor_ledger/backups.py", "src/harbor_ledger/pki.py"]
+settings = ["tls.groups=X25519"]
+uses = ["ECDH"]
+files = []
+review = 2027-06-30
 expires = 2027-12-31
 
 [[legacy]]
 id = "release-rsa-signature"
 why = "A second RSA-3072 signature for customers whose verifiers do not know ML-DSA yet."
+waits_for = "customers' release verifiers: ask who still checks only the RSA signature"
 owner = "release team"
 settings = ["releases.legacy_sign=RSA-3072-PSS-SHA256"]
 uses = ["RSA"]
 files = ["src/harbor_ledger/releases.py", "src/harbor_ledger/pki.py"]
+review = 2027-03-31
 expires = 2027-06-30
-
-[[legacy]]
-id = "x25519-fallback"
-why = "Clients that do not offer a post-quantum group yet still connect with X25519."
-owner = "api team"
-settings = ["tls.groups=X25519"]
-uses = ["ECDH"]
-files = []
-expires = 2027-12-31
 
 [[legacy]]
 id = "api-cert-ecdsa"
 why = "Public CAs and browsers do not use ML-DSA certificates yet (lecture 7.2). Review when they do."
+waits_for = "public CAs and browsers: ML-DSA certificates for the public web"
 owner = "api team"
 settings = ["pki.api_key=ECDSA-P256"]
 uses = ["ECDSA"]
 files = ["src/harbor_ledger/pki.py"]
+review = 2027-06-30
 expires = 2027-12-31
-
-[[legacy]]
-id = "internal-mtls-rsa"
-why = "We control both ends of the mTLS link: move the internal CA to ML-DSA (lecture 7.2)."
-owner = "platform team"
-settings = ["pki.internal_key=RSA-2048"]
-uses = ["RSA"]
-files = ["src/harbor_ledger/pki.py"]
-expires = 2027-06-30
-
-[[legacy]]
-id = "ssh-ed25519-keys"
-why = "Admin SSH host and user keys. Rotate the host key to ssh-mldsa44-ed25519 (lecture 11.4)."
-owner = "platform team"
-settings = []
-uses = ["EdDSA"]
-files = ["ssh/sshd_config", "ssh/ssh_config", "scripts/ssh-demo.sh"]
-expires = 2027-06-30

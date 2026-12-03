@@ -16,7 +16,11 @@ echo "== 1. Key exchange: what Harbor Ledger's sshd offers now"
 echo "\$ sshd -T -f ssh/sshd_config | grep kexalgorithms"
 # sshd -T needs the host key to exist; make a throwaway one at the configured path.
 mkdir -p /tmp/harbor-ssh
-[ -f /tmp/harbor-ssh/ssh_host_ed25519_key ] || ssh-keygen -q -t ed25519 -N '' -f /tmp/harbor-ssh/ssh_host_ed25519_key
+# (Since section 13 that is the ssh-mldsa44-ed25519 host key: the type comes from the file name.)
+for k in $(awk '/^HostKey /{print $2}' ssh/sshd_config); do
+  t="$(basename "$k" | sed -E 's/^ssh_host_(.*)_key$/\1/; s/_/-/')"
+  [ -f "$k" ] || ssh-keygen -q -t "$t" -N '' -f "$k"
+done
 "$SSHD" -T -f ssh/sshd_config | grep -i '^kexalgorithms' | sed 's/ /\n/; s/,/\n/g' | sed '2,$s/^/  /'
 
 echo

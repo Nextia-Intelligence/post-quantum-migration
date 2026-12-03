@@ -27,7 +27,9 @@ sleep 3
 
 "${RUN[@]}" --network "$NET" "$IMAGE_S10" bash labs/s10/scan_endpoints.sh api
 "${RUN[@]}" --network container:pq-s10-api "$IMAGE_S10" bash labs/s10/scan_endpoints.sh payments
-"${RUN[@]}" "$IMAGE_S10" python3 labs/s10/read_sslyze.py --save state/scan/endpoints.json state/scan/sslyze-api.json state/scan/sslyze-payments.json
+PAYMENTS_REPORT=state/scan/sslyze-payments.json
+[ -f state/scan/probe-payments.json ] && PAYMENTS_REPORT=state/scan/probe-payments.json   # section 13: ML-DSA mTLS
+"${RUN[@]}" "$IMAGE_S10" python3 labs/s10/read_sslyze.py --save state/scan/endpoints.json state/scan/sslyze-api.json "$PAYMENTS_REPORT"
 
 echo
 echo "======== Certificate and key files: CBOMkit-theia ($THEIA)"

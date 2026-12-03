@@ -4,8 +4,9 @@ Cryptography in this file (the version and the groups come from config/crypto-po
 - Public API: TLS 1.3 only. Key exchange: the hybrid group X25519MLKEM768 (ML-KEM-768 + X25519, RFC 10024),
   with X25519 kept as the fallback for clients that do not offer post-quantum groups yet.
   ECDSA P-256 server certificate (signatures are section 7).
-- Payments service (internal): mutual TLS (mTLS). TLS 1.3, the same key-exchange groups, RSA-2048 certificates
-  on both sides, client certificate required and checked against the internal CA.
+- Payments service (internal): mutual TLS (mTLS). TLS 1.3, the same key-exchange groups, ML-DSA-65 certificates
+  on both sides since section 13 (RSA-2048 before), client certificate required and checked against the internal
+  trust bundle (pki/internal-ca.crt: one CA, or two while the internal chain is rotated).
 - Cipher suites: the OpenSSL defaults for TLS 1.3 (AES-256-GCM, ChaCha20-Poly1305, AES-128-GCM).
 
 Before section 8 the group was pinned to X25519 with `set_ecdh_curve("X25519")`. That method takes one classic
@@ -79,10 +80,15 @@ def certificate_summary(cert_path) -> str:
     """"serial 1a2b3c4d…, ECDSA P-256, valid until 2027-03-03" for a PEM certificate file."""
     from cryptography import x509
     cert = x509.load_pem_x509_certificate(open(cert_path, "rb").read())
-    key = cert.public_key()
-    kind = getattr(getattr(key, "curve", None), "name", None)
-    kind = {"secp256r1": "ECDSA P-256", "secp384r1": "ECDSA P-384"}.get(kind, type(key).__name__.replace("PublicKey", ""))
+    kind = pki.key_type(cert.public_key())
     return f"serial {cert.serial_number:x}"[:23] + f"…, {kind}, valid until {cert.not_valid_after_utc:%Y-%m-%d}"
+
+
+def peer_key_type(tls_sock: ssl.SSLSocket) -> str | None:
+    """The key type of the certificate the other side presented, e.g. "ML-DSA-65" (None: no certificate)."""
+    from cryptography import x509
+    der = tls_sock.getpeercert(binary_form=True)
+    return pki.key_type(x509.load_der_x509_certificate(der).public_key()) if der else None
 
 
 def peer_name(tls_sock: ssl.SSLSocket) -> str | None:

@@ -29,7 +29,7 @@ def main(rules_path: Path | None = None) -> int:
     entries = factors["entry"]
     missing, unknown = sorted(set(legacy) - set(entries)), sorted(set(entries) - set(legacy))
 
-    print("== Done (sections 6 to 9)")
+    print(f"== Done ({factors.get('done_in', 'sections 6 to 9')})")
     for line in factors["done"]:
         print(f"  ok  {line}")
 
@@ -42,7 +42,7 @@ def main(rules_path: Path | None = None) -> int:
     print()
     print(f"== Left: {len(legacy)} legacy entries in config/crypto-rules.toml; score = lifetime + exposure + (3 - effort)")
     print("Backlog: we can do these now")
-    print(head)
+    print(head if now else "  (empty: everything we can do ourselves is done)")
     for n, (s, expires, i, f) in enumerate(now, 1):
         print(f"  {n:<2} {i:<22} {f['protects']:<8} {f['lifetime']:>4} {f['exposure']:>4} {f['effort']:>6} {s:>6}   "
               f"{legacy[i]['owner']:<14} {expires}")

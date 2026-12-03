@@ -8,7 +8,10 @@ Harbor Ledger starts with classical cryptography everywhere (tag `s00`). During 
 rank it, and move it to post-quantum or hybrid algorithms. Section 6 moved the backups to ML-KEM. Since section 11,
 every algorithm comes from one file, `config/crypto-policy.toml`, and `make crypto-check` fails on a weak one.
 Section 12 orders the work that is left, checks the libraries and tools it depends on (`make deps-check`), and
-rolls changes out behind a flag in the policy file.
+rolls changes out behind a flag in the policy file. Section 13, the capstone, does that work: every v1 backup is
+upgraded, the ES256 transition ends, the internal mTLS chain and the admin SSH keys move to ML-DSA, and `make
+capstone` verifies the whole system. What is left is a watch list of three entries that wait for clients, customers,
+public CAs and browsers, each with a review date.
 
 All companies, people and domains in this project are fictional.
 
@@ -46,12 +49,12 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 | Part | Cryptography today | Where |
 |---|---|---|
 | Public API (HTTPS) | TLS 1.3, hybrid X25519MLKEM768 key exchange (X25519 fallback) since section 8, ECDSA P-256 certificate | `src/harbor_ledger/tls.py`, `pki.py` |
-| Service to service | mTLS to the payments service, RSA-2048 certificates | `tls.py`, `pki.py`, `services.py` |
-| Session tokens | JWT signed with ML-DSA-65 (section 7); ES256 still accepted during the transition | `tokens.py` |
-| Release signing | ML-DSA-65 with a context string (section 7), plus a legacy RSA-3072 PSS signature | `releases.py` |
-| Backups | AES-256-GCM, data key wrapped with ML-KEM-768 (HKDF-SHA256, AES key wrap); old RSA-OAEP backups still restore | `backups.py` |
+| Service to service | mTLS to the payments service, hybrid key exchange, ML-DSA-65 certificates since section 13 (RSA-2048 before) | `tls.py`, `pki.py`, `services.py`, `rotation.py` |
+| Session tokens | JWT signed with ML-DSA-65 (section 7); ES256 refused since section 13 | `tokens.py` |
+| Release signing | ML-DSA-65 with a context string (section 7), plus a legacy RSA-3072 PSS signature (watch list) | `releases.py` |
+| Backups | AES-256-GCM, data key wrapped with ML-KEM-768 (HKDF-SHA256, AES key wrap); v1 (RSA-OAEP) backups upgraded and refused since section 13 | `backups.py` |
 | Partner webhooks | HMAC-SHA256 | `webhooks.py` |
-| Admin access | SSH, ed25519 keys, OpenSSH's default mlkem768x25519-sha256 key exchange since section 8 | `ssh/sshd_config`, `ssh/ssh_config` |
+| Admin access | SSH, OpenSSH's default mlkem768x25519-sha256 key exchange since section 8, ssh-mldsa44-ed25519 host and user keys since section 13 | `ssh/sshd_config`, `ssh/ssh_config` |
 
 Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`. Since section 11 the
 choices themselves are in `config/crypto-policy.toml` (`harbor policy` prints them), and `config/crypto-rules.toml`
@@ -63,7 +66,7 @@ OpenSSH; the `[rollout]` section of the policy is a flag that rolls a TLS group 
 src/harbor_ledger/
   __main__.py     the harbor command (bin/harbor)
   crypto_policy.py  reads config/crypto-policy.toml: every algorithm name -> the code that implements it
-  rotation.py     token key and API certificate rotation without downtime
+  rotation.py     rotation without downtime: token key, API certificate, internal mTLS chain (publish, switch, retire)
   data.py         invoices INV-2041 to INV-2043, payments, users, partners
   pki.py          test certificate authorities and every key (harbor setup)
   tls.py          TLS settings for the API and the payments service
@@ -87,6 +90,7 @@ labs/s10/         labs 10.2 to 10.5: scanner image, Semgrep rules, scans, CBOM b
 cbom/             Harbor Ledger's CBOM (CycloneDX 1.7), built by make lab-10.4
 labs/s11/         labs 11.1 to 11.4 (identifiers, the policy file, the crypto check, rotation)
 labs/s12/         labs 12.1 to 12.3 (the backlog, the dependency check in two images, a rollout behind a flag)
+labs/s13/         the capstone: the four backlog items (backups, tokens, mTLS, SSH) and make capstone
 .github/workflows/  an example CI job for the crypto check (not run in the course)
 exercises/        one task per section, with checks
 tests/            the tests
@@ -109,6 +113,7 @@ for you, the solution is on `sNN-solution`.
 | `s10` | Find your cryptography | the scanner image (`make build-s10`), labs 10.2 to 10.5, exercise 10, Harbor Ledger's CBOM in `cbom/` |
 | `s11` | Crypto agility | every algorithm from `config/crypto-policy.toml`, `make crypto-check` and its rules, `harbor keys rotate`, labs 11.1 to 11.4, exercise 11 |
 | `s12` | Migrating your codebase | the backlog of what is left (lab 12.1), `make deps-check` and `config/crypto-deps.toml`, the `[rollout]` flag with `scripts/rollout_report.py`, labs 12.1 to 12.3, exercise 12 |
+| `s13` | Capstone and next steps | the four backlog items done (v1 backups upgraded and refused, ES256 refused, ML-DSA-65 internal chain with `harbor keys publish/rotate/retire`, ssh-mldsa44-ed25519 keys), the watch list with review dates in `make crypto-check`, `make capstone`, exercise 13 |
 
 ## Labs
 
@@ -141,6 +146,11 @@ for you, the solution is on `sNN-solution`.
 | 12.1 | `make lab-12.1` | the legacy entries of `config/crypto-rules.toml` scored by data lifetime, exposure and effort (`labs/s12/backlog/factors.toml`): a backlog of what we can do now and a watch list of what waits for others |
 | 12.2 | `make lab-12.2` | `scripts/deps_check.py` in the lab image (PASS, recorded in `state/deps.json`) and in `python:3.12-slim-bookworm` (FAIL: OpenSSL 3.0). Runs on your machine, needs Docker |
 | 12.3 | `make lab-12.3` | a canary for 25% of new API connections (post-quantum only, no X25519 fallback), measured from the server log; the rollback with SIGHUP; then a change that passes (SecP384r1MLKEM1024 first) ramped to 100% |
+| 13 | `make capstone-backups` | three v1 backups upgraded by a one-time job (each v2 copy restores before its v1 file is deleted), the RSA key deleted, and a v1 copy taken earlier refused |
+| 13 | `make capstone-tokens` | the policy without ES256, an ES256 token from before section 7 refused, a new ML-DSA-65 token verified |
+| 13 | `make capstone-mtls` | the internal chain from RSA-2048 to ML-DSA-65 while a client calls the API every 100 ms: publish, switch (an early retire is refused), retire; no failed call |
+| 13 | `make capstone-ssh` | the admin SSH host key phases of lab 11.4 plus new ssh-mldsa44-ed25519 user keys; phase 3 is `ssh/sshd_config` as it is now |
+| 13 | `make capstone` | runs on your machine: `make test`, `demo`, `smoke`, `ssh-demo`, `crypto-check`, `deps-check`, `lab-12.1`, `lab-10.2` to `lab-10.4`, then the CBOM check (what is post-quantum, which watch-list entry keeps the rest). Needs `make build-s10` once |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
@@ -167,9 +177,18 @@ Section 10 needs a second image with the scanners: `make build-s10` (once, after
 
 Exercise 10 is in `exercises/s10.md`. Check your work with `make check-s10`.
 Exercise 11 is in `exercises/s11.md`. Check your work with `make check-s11`. `make crypto-check` uses today's date: after
-2027-03-31 it fails on the `es256-transition` entry. That is the point of an expiry date; lab 11.3 pins the date.
+2027-06-30 it fails on the `release-rsa-signature` entry (at s11 and s12: `es256-transition`, after 2027-03-31). That
+is the point of an expiry date; lab 11.3 pins the date.
 Exercise 12 is in `exercises/s12.md`. Check your work with `make check-s12`; the solution is on `s12-solution`. Until
 you finish part B, `make lab-12.3` prints the rollout report without a verdict line.
+Exercise 13 is in `exercises/s13.md`. Check your work with `make check-s13`; the solution is on `s13-solution`. Until
+you finish part B, `make crypto-check` prints no "review due" notes.
+
+Since section 13, two labs show what the capstone removed, so they only print where to run them: lab 6.4 (v1
+backups: `git checkout s06-solution`) and lab 7.3 (ES256 tokens: `git checkout s07-solution`). Lab 10.3 scans the
+payments service with `labs/s10/probe_tls.py` (openssl s_client), because sslyze 7.0.0 cannot present an ML-DSA
+client certificate. A `state/` made before section 13 still holds the old keys: `make capstone` moves it to
+`state.before-s13/`, or run `make clean`.
 
 ## Without Docker (best effort)
 

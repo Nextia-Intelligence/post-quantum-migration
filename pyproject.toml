@@ -1,6 +1,6 @@
 [project]
 name = "harbor-ledger"
-version = "1.4.0"
+version = "2.0.0"
 description = "Harbor Ledger, the invoicing service migrated in Post-Quantum Cryptography for Developers."
 requires-python = ">=3.12"
 dependencies = ["cryptography==51.0.0"]

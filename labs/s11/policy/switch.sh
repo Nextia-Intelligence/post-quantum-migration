@@ -25,7 +25,7 @@ echo
 echo "== 2. Tokens: ML-DSA-65 -> ML-DSA-87, by configuration"
 OLD_TOKEN="$(harbor token issue)"
 sed -e 's/^sign = "ML-DSA-65"                    #/sign = "ML-DSA-87"                    #/' \
-    -e 's/^accept = \["ML-DSA-65", "ES256"\]/accept = ["ML-DSA-87", "ML-DSA-65", "ES256"]/' \
+    -e 's/^accept = \["ML-DSA-65"/accept = ["ML-DSA-87", "ML-DSA-65"/' \
     config/crypto-policy.toml > "$S/policy.toml"
 echo "\$ diff config/crypto-policy.toml $S/policy.toml"
 diff config/crypto-policy.toml "$S/policy.toml" | sed 's/^/  /' || true

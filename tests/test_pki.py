@@ -1,5 +1,5 @@
 from cryptography import x509
-from cryptography.hazmat.primitives.asymmetric import ec, mldsa, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, mldsa
 
 from harbor_ledger import pki
 
@@ -18,17 +18,27 @@ def test_public_api_chain_is_ecdsa_p256(lab_keys):
     assert pki.API_HOST in sans.get_values_for_type(x509.DNSName)
 
 
-def test_internal_chain_is_rsa_2048(lab_keys):
+def test_internal_chain_is_ml_dsa_65(lab_keys):
+    """Section 13: the internal mTLS chain moved from RSA-2048 to ML-DSA-65 (RFC 9881 certificates)."""
     ca = load(lab_keys.internal_ca_cert)
+    assert isinstance(ca.public_key(), mldsa.MLDSA65PublicKey)
+    assert pki.internal_trust() == ["Harbor Ledger Internal CA (ML-DSA-65)"]
     for path in (lab_keys.payments_cert, lab_keys.api_client_cert):
         cert = load(path)
-        assert isinstance(cert.public_key(), rsa.RSAPublicKey)
-        assert cert.public_key().key_size == 2048
+        assert isinstance(cert.public_key(), mldsa.MLDSA65PublicKey)
         cert.verify_directly_issued_by(ca)
+    assert isinstance(pki.load_private_key(lab_keys.internal_ca_key), mldsa.MLDSA65PrivateKey)
+
+
+def test_no_legacy_keys_are_made_any_more(tmp_path):
+    """Section 13: no ES256 token key, no RSA key for v1 backups."""
+    p = pki.setup(tmp_path)
+    assert not (p.keys / "jwt-es256.key").exists()
+    assert not (p.keys / "backup-wrap-rsa2048.key").exists()
 
 
 def test_private_keys_are_not_world_readable(lab_keys):
-    for path in (lab_keys.api_server_key, lab_keys.release_key, lab_keys.backup_key, lab_keys.backup_kem_key):
+    for path in (lab_keys.api_server_key, lab_keys.release_key, lab_keys.backup_kem_key, lab_keys.internal_ca_key):
         assert path.stat().st_mode & 0o077 == 0
 
 

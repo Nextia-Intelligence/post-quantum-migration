@@ -2,7 +2,9 @@ import base64
 import json
 
 import pytest
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, mldsa
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from harbor_ledger import pki, tokens
 
@@ -17,8 +19,14 @@ def header_of(token: str) -> dict:
     return json.loads(base64.urlsafe_b64decode(token.split(".")[0] + "=="))
 
 
-def es256_key():
-    return pki.load_private_key(pki.paths().jwt_key)
+def es256_token(kid: str | None = None) -> str:
+    """A token signed the way Harbor Ledger did before section 7: ES256 (ECDSA P-256, SHA-256, raw r||s)."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    header = {"alg": "ES256", "typ": "JWT", **({"kid": kid} if kid else {})}
+    claims = {"iss": tokens.ISSUER, "sub": USER, "role": "accountant", "iat": 1, "exp": 4102444800}
+    signing_input = b64(json.dumps(header).encode()) + "." + b64(json.dumps(claims).encode())
+    r, s = decode_dss_signature(key.sign(signing_input.encode(), ec.ECDSA(hashes.SHA256())))
+    return signing_input + "." + b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
 
 
 def test_issue_and_verify():
@@ -42,29 +50,17 @@ def test_ml_dsa_signature_uses_the_empty_context():
     public.verify(base64.urlsafe_b64decode(sig + "=="), signing_input.encode())
 
 
-def test_es256_tokens_still_verify_during_the_transition():
-    token = tokens.issue(USER, "accountant", private_key=es256_key())
-    assert header_of(token)["alg"] == "ES256"
-    assert tokens.verify(token)["sub"] == USER
+def test_es256_tokens_are_rejected_since_the_transition_ended():
+    """Section 13: ES256 left tokens.accept. A token from before section 7 (no kid) or with a kid: both refused
+    before any key is looked up."""
+    assert tokens.ACCEPTED_ALGS == ("ML-DSA-65",)
+    for token in (es256_token(), es256_token(kid="es256-0123456789abcdef")):
+        with pytest.raises(tokens.TokenError, match="unexpected algorithm 'ES256'"):
+            tokens.verify(token)
 
 
-def test_es256_token_from_before_the_switch_has_no_kid_and_still_verifies():
-    old = tokens.issue(USER, "accountant", private_key=es256_key())
-    header_b64, claims_b64, sig = old.split(".")
-    no_kid = b64(b'{"alg":"ES256","typ":"JWT"}')
-    # Re-sign with the old header layout, exactly as section 6 code did.
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
-    r, s = decode_dss_signature(es256_key().sign(f"{no_kid}.{claims_b64}".encode(), ec.ECDSA(hashes.SHA256())))
-    legacy = f"{no_kid}.{claims_b64}.{b64(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
-    assert tokens.verify(legacy)["sub"] == USER
-
-
-def test_es256_rejected_after_the_transition(monkeypatch):
-    token = tokens.issue(USER, "accountant", private_key=es256_key())
-    monkeypatch.setattr(tokens, "ACCEPTED_ALGS", ("ML-DSA-65",))
-    with pytest.raises(tokens.TokenError, match="unexpected algorithm"):
-        tokens.verify(token)
+def test_no_es256_key_is_left():
+    assert not (pki.paths().keys / "jwt-es256.key").exists()
 
 
 def test_unknown_kid_is_rejected():
@@ -73,12 +69,14 @@ def test_unknown_kid_is_rejected():
         tokens.verify(tokens.issue(USER, "admin", private_key=stranger))
 
 
-def test_header_alg_must_match_the_key():
-    """Algorithm confusion: an ES256 header pointing at the ML-DSA key's kid is refused before any check."""
+def test_header_alg_must_match_the_key(monkeypatch):
+    """Algorithm confusion: during a move to ML-DSA-87, an ML-DSA-87 header pointing at the ML-DSA-65 key's kid is
+    refused before any signature check."""
+    monkeypatch.setattr(tokens, "ACCEPTED_ALGS", ("ML-DSA-87", "ML-DSA-65"))
     token = tokens.issue(USER, "accountant")
     _, claims_b64, sig = token.split(".")
     kid = header_of(token)["kid"]
-    forged = b64(json.dumps({"alg": "ES256", "kid": kid, "typ": "JWT"}, separators=(",", ":")).encode())
+    forged = b64(json.dumps({"alg": "ML-DSA-87", "kid": kid, "typ": "JWT"}, separators=(",", ":")).encode())
     with pytest.raises(tokens.TokenError, match="does not match key"):
         tokens.verify(f"{forged}.{claims_b64}.{sig}")
 

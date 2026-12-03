@@ -29,7 +29,8 @@ endif
         lab-9.3 lab-9.6 lab-9.8 check-s09 \
         build-s10 lab-10.2 lab-10.3 lab-10.4 lab-10.5 check-s10 \
         crypto-check lab-11.1 lab-11.2 lab-11.3 lab-11.4 check-s11 \
-        deps-check lab-12.1 lab-12.2 lab-12.3 check-s12
+        deps-check lab-12.1 lab-12.2 lab-12.3 check-s12 \
+        capstone-backups capstone-tokens capstone-mtls capstone-ssh capstone check-s13
 
 help:
 	@echo "make build       build the lab image (once, a few minutes)"
@@ -86,6 +87,13 @@ help:
 	@echo "make lab-12.2    the dependency check in the lab image and in an older base image (needs Docker)"
 	@echo "make lab-12.3    roll out a TLS group change behind a flag, measure it from the log, roll it back"
 	@echo "make check-s12   check your answers and your rollout verdict for exercise 12"
+	@echo ""
+	@echo "make capstone-backups  capstone 1: upgrade every v1 backup, then Harbor Ledger reads v2 only"
+	@echo "make capstone-tokens   capstone 2: the ES256 transition is over; old tokens are refused"
+	@echo "make capstone-mtls     capstone 3: the internal mTLS chain moves to ML-DSA-65 while it serves"
+	@echo "make capstone-ssh      capstone 4: admin SSH host and user keys move to ssh-mldsa44-ed25519"
+	@echo "make capstone          the whole verification: tests, demo, smoke, SSH, crypto check, deps, CBOM"
+	@echo "make check-s13   check your answers and your review_due() for exercise 13"
 	@echo ""
 	@echo "make shell       a shell inside the lab image"
 	@echo "make clean       delete state/ (keys, captures, backups)"
@@ -241,6 +249,25 @@ lab-12.3:
 
 check-s12:
 	$(LAB) python3 -m pytest -q exercises/check_s12.py
+
+capstone-backups:
+	$(LAB) bash labs/s13/backups.sh
+
+capstone-tokens:
+	$(LAB) bash labs/s13/tokens.sh
+
+capstone-mtls:
+	$(LAB) bash labs/s13/mtls.sh
+
+capstone-ssh:
+	$(LAB) bash labs/s13/ssh.sh
+
+# make capstone runs many targets, some with the scanner image and a Docker network, so it runs on your machine.
+capstone:
+	IMAGE_S10=$(IMAGE_S10) bash labs/s13/capstone.sh
+
+check-s13:
+	$(LAB) python3 -m pytest -q exercises/check_s13.py
 
 shell:
 	$(LAB) bash

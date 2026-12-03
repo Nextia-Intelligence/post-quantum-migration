@@ -8,6 +8,13 @@ export HARBOR_STATE="${HARBOR_STATE:-state}"
 W="$HARBOR_STATE/lab-6.4"
 rm -rf "$W" && mkdir -p "$W"
 harbor setup >/dev/null
+if ! python3 -c "import sys; sys.path.insert(0, 'src'); from harbor_ledger import backups; sys.exit('harbor-backup-v1' not in backups.READ_FORMATS)"; then
+  echo "Lab 6.4 restores and upgrades an old v1 backup with Harbor Ledger. Section 13 (the capstone) upgraded every"
+  echo "v1 backup and removed the v1 reader, so Harbor Ledger refuses v1 files now (labs/s13/backups.sh shows it)."
+  echo "To run this lab as lecture 6.4 shows it:"
+  echo "  git checkout s06-solution    (any tag from s06 to s12 works; git checkout main to come back)"
+  exit 0
+fi
 
 run() { echo "\$ $*"; "$@"; }
 section() { echo; echo "== $1"; }
