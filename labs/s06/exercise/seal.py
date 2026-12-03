@@ -39,15 +39,20 @@ def seal(public_key: MLKEM768PublicKey, plaintext: bytes, context: bytes) -> byt
     3. Encrypt with AES-256-GCM: a new random 12-byte nonce, and the context as associated data.
     4. Return kem_ciphertext + nonce + the AES-GCM output.
     """
-    # TODO
-    raise NotImplementedError("Exercise 6: seal")
+    shared_secret, kem_ciphertext = public_key.encapsulate()   # secret first: never send it
+    nonce = os.urandom(NONCE_BYTES)
+    return kem_ciphertext + nonce + AESGCM(derive_key(shared_secret, context)).encrypt(nonce, plaintext, context)
 
 
 def open_sealed(private_key: MLKEM768PrivateKey, blob: bytes, context: bytes) -> bytes:
     """Reverse seal. Raise cryptography.exceptions.InvalidTag if anything was changed, or if the key or the
     context is wrong. (Remember: decapsulate does not raise on a changed ciphertext. What catches it?)"""
-    # TODO
-    raise NotImplementedError("Exercise 6: open_sealed")
+    kem_ciphertext = blob[:KEM_CIPHERTEXT_BYTES]
+    nonce = blob[KEM_CIPHERTEXT_BYTES:KEM_CIPHERTEXT_BYTES + NONCE_BYTES]
+    body = blob[KEM_CIPHERTEXT_BYTES + NONCE_BYTES:]
+    # A changed KEM ciphertext or a wrong key gives a different secret, so a different AES key: the tag check fails.
+    shared_secret = private_key.decapsulate(kem_ciphertext)
+    return AESGCM(derive_key(shared_secret, context)).decrypt(nonce, body, context)
 
 
 def demo() -> None:

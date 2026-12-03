@@ -1,9 +1,9 @@
 # Exercise 6, part A. Fill in each answer from the output of `make lab-6.1`, `make lab-6.2` and `make lab-6.3`.
 
-ciphertext_bytes = 0                # ML-KEM-768: how many bytes does the sender send?
-shared_secret_bytes = 0             # how long is the shared secret?
-pyca_private_key_bytes = 0          # private_bytes_raw() in Python: how many bytes?
-seed_only_provparam = ""            # the -provparam value that makes OpenSSL write keys pyca can read
-changed_ciphertext_raises = true    # does decapsulating a changed ciphertext give an error? (true or false)
-hybrid_shared_secret_bytes = 0      # X25519MLKEM768: how long is the combined shared secret?
-hybrid_first_secret = ""            # which secret comes first in it: "ML-KEM" or "X25519"?
+ciphertext_bytes = 1088             # ML-KEM-768: how many bytes does the sender send?
+shared_secret_bytes = 32            # how long is the shared secret?
+pyca_private_key_bytes = 64         # private_bytes_raw() in Python: how many bytes?
+seed_only_provparam = "ml-kem.output_formats=seed-only"   # the -provparam value that makes OpenSSL write keys pyca can read
+changed_ciphertext_raises = false   # does decapsulating a changed ciphertext give an error? (true or false)
+hybrid_shared_secret_bytes = 64     # X25519MLKEM768: how long is the combined shared secret?
+hybrid_first_secret = "ML-KEM"      # which secret comes first in it: "ML-KEM" or "X25519"?
