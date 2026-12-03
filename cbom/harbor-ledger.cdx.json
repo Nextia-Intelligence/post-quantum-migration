@@ -1,0 +1,970 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:0584a4f7-c189-5a9b-92d7-295273f12783",
+  "version": 1,
+  "metadata": {
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "semgrep",
+          "description": "code and configuration (lab 10.2)"
+        },
+        {
+          "type": "application",
+          "name": "sslyze",
+          "description": "TLS endpoints (lab 10.3)"
+        },
+        {
+          "type": "application",
+          "name": "build_cbom.py",
+          "description": "this script (lab 10.4)"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "harbor-ledger",
+      "name": "harbor-ledger",
+      "version": "1.4.0",
+      "description": "Harbor Ledger, the course's fictional invoicing service"
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "crypto/algorithm/aes-gcm",
+      "type": "cryptographic-asset",
+      "name": "AES-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "algorithmFamily": "AES",
+          "mode": "gcm",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ]
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 99,
+            "additionalContext": "semgrep rule pyca-aes-gcm"
+          },
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 102,
+            "additionalContext": "semgrep rule pyca-aes-gcm"
+          },
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 127,
+            "additionalContext": "semgrep rule pyca-aes-gcm"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/aes-kw",
+      "type": "cryptographic-asset",
+      "name": "AES-KW",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-wrap",
+          "algorithmFamily": "AES",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ]
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 77,
+            "additionalContext": "semgrep rule pyca-aes-key-wrap"
+          },
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 84,
+            "additionalContext": "semgrep rule pyca-aes-key-wrap"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdsa-sha256",
+      "type": "cryptographic-asset",
+      "name": "ECDSA-SHA256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ECDSA",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "parameterSetIdentifier": "256",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/tokens.py",
+            "line": 87,
+            "additionalContext": "semgrep rule pyca-ecdsa"
+          },
+          {
+            "location": "src/harbor_ledger/tokens.py",
+            "line": 98,
+            "additionalContext": "semgrep rule pyca-ecdsa"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdsa-with-sha256",
+      "type": "cryptographic-asset",
+      "name": "ecdsa-with-SHA256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ECDSA",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "1.2.840.10045.4.3.2"
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/hkdf-sha256",
+      "type": "cryptographic-asset",
+      "name": "HKDF-SHA256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kdf",
+          "algorithmFamily": "HKDF",
+          "cryptoFunctions": [
+            "keyderive"
+          ],
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 71,
+            "additionalContext": "semgrep rule pyca-hkdf"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/hmac-sha256",
+      "type": "cryptographic-asset",
+      "name": "HMAC-SHA256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "algorithmFamily": "HMAC",
+          "cryptoFunctions": [
+            "tag",
+            "verify"
+          ],
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/webhooks.py",
+            "line": 39,
+            "additionalContext": "semgrep rule hmac-use"
+          },
+          {
+            "location": "src/harbor_ledger/webhooks.py",
+            "line": 53,
+            "additionalContext": "semgrep rule hmac-use"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/ml-dsa-65",
+      "type": "cryptographic-asset",
+      "name": "ML-DSA-65",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ML-DSA",
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "parameterSetIdentifier": "65",
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 51,
+            "additionalContext": "semgrep rule pyca-mldsa-key"
+          },
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 56,
+            "additionalContext": "semgrep rule pyca-mldsa-key"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/ml-kem-768",
+      "type": "cryptographic-asset",
+      "name": "ML-KEM-768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "algorithmFamily": "ML-KEM",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "parameterSetIdentifier": "768",
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 71,
+            "additionalContext": "semgrep rule pyca-mlkem-key"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa-oaep",
+      "type": "cryptographic-asset",
+      "name": "RSA-OAEP",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "algorithmFamily": "RSAES-OAEP",
+          "padding": "oaep",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/backups.py",
+            "line": 54,
+            "additionalContext": "semgrep rule pyca-rsa-oaep"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa-pss",
+      "type": "cryptographic-asset",
+      "name": "RSA-PSS",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PSS",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/releases.py",
+            "line": 51,
+            "additionalContext": "semgrep rule pyca-rsa-pss"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha-256",
+      "type": "cryptographic-asset",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2",
+          "cryptoFunctions": [
+            "digest"
+          ],
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/releases.py",
+            "line": 117,
+            "additionalContext": "semgrep rule stdlib-hash"
+          },
+          {
+            "location": "src/harbor_ledger/tokens.py",
+            "line": 61,
+            "additionalContext": "semgrep rule stdlib-hash"
+          },
+          {
+            "location": "src/harbor_ledger/webhooks.py",
+            "line": 20,
+            "additionalContext": "semgrep rule stdlib-hash"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha256withrsaencryption",
+      "type": "cryptographic-asset",
+      "name": "sha256WithRSAEncryption",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "1.2.840.113549.1.1.11"
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/ssh-key-ssh-ed25519",
+      "type": "cryptographic-asset",
+      "name": "SSH key ssh-ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "EdDSA",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "ellipticCurve": "other/Ed25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "ssh/sshd_config",
+            "line": 13,
+            "additionalContext": "semgrep rule ssh-host-key-algorithms"
+          },
+          {
+            "location": "ssh/sshd_config",
+            "line": 15,
+            "additionalContext": "semgrep rule ssh-host-key-algorithms"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/x25519",
+      "type": "cryptographic-asset",
+      "name": "X25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "cryptoFunctions": [
+            "keygen"
+          ],
+          "ellipticCurve": "other/Curve25519",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/tls.py",
+            "line": 26,
+            "additionalContext": "semgrep rule stdlib-tls-group-value"
+          },
+          {
+            "location": "https://api.harborledger.example:8443",
+            "additionalContext": "sslyze --supported_groups"
+          },
+          {
+            "location": "https://payments.internal.harborledger.example:9443",
+            "additionalContext": "sslyze --supported_groups"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/algorithm/x25519mlkem768",
+      "type": "cryptographic-asset",
+      "name": "X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "algorithmFamily": "ML-KEM",
+          "cryptoFunctions": [
+            "keygen"
+          ],
+          "parameterSetIdentifier": "768",
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/tls.py",
+            "line": 26,
+            "additionalContext": "semgrep rule stdlib-tls-group-value"
+          },
+          {
+            "location": "https://api.harborledger.example:8443",
+            "additionalContext": "sslyze --supported_groups"
+          },
+          {
+            "location": "https://payments.internal.harborledger.example:9443",
+            "additionalContext": "sslyze --supported_groups"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/certificate/api-ca",
+      "type": "cryptographic-asset",
+      "name": "Harbor Ledger Test Root CA",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Harbor Ledger Test Root CA,O=Harbor Ledger (test)",
+          "issuerName": "CN=Harbor Ledger Test Root CA,O=Harbor Ledger (test)",
+          "notValidBefore": "2026-12-03T17:06:04Z",
+          "notValidAfter": "2036-11-30T17:11:04Z",
+          "signatureAlgorithmRef": "crypto/algorithm/ecdsa-with-sha256",
+          "subjectPublicKeyRef": "crypto/key/api-ca-public-key",
+          "certificateFormat": "X.509",
+          "certificateFileExtension": "crt"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "state/pki/api-ca.crt"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/certificate/api-client",
+      "type": "cryptographic-asset",
+      "name": "harbor-api",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=harbor-api,O=Harbor Ledger (test)",
+          "issuerName": "CN=Harbor Ledger Internal CA,O=Harbor Ledger (test)",
+          "notValidBefore": "2026-12-03T17:06:05Z",
+          "notValidAfter": "2027-03-03T17:11:05Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha256withrsaencryption",
+          "subjectPublicKeyRef": "crypto/key/api-client-public-key",
+          "certificateFormat": "X.509",
+          "certificateFileExtension": "crt"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "state/pki/api-client.crt"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/certificate/api-server",
+      "type": "cryptographic-asset",
+      "name": "api.harborledger.example",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=api.harborledger.example,O=Harbor Ledger (test)",
+          "issuerName": "CN=Harbor Ledger Test Root CA,O=Harbor Ledger (test)",
+          "notValidBefore": "2026-12-03T17:06:04Z",
+          "notValidAfter": "2027-03-03T17:11:04Z",
+          "signatureAlgorithmRef": "crypto/algorithm/ecdsa-with-sha256",
+          "subjectPublicKeyRef": "crypto/key/api-server-public-key",
+          "certificateFormat": "X.509",
+          "certificateFileExtension": "crt"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "state/pki/api-server.crt"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/certificate/internal-ca",
+      "type": "cryptographic-asset",
+      "name": "Harbor Ledger Internal CA",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Harbor Ledger Internal CA,O=Harbor Ledger (test)",
+          "issuerName": "CN=Harbor Ledger Internal CA,O=Harbor Ledger (test)",
+          "notValidBefore": "2026-12-03T17:06:05Z",
+          "notValidAfter": "2036-11-30T17:11:05Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha256withrsaencryption",
+          "subjectPublicKeyRef": "crypto/key/internal-ca-public-key",
+          "certificateFormat": "X.509",
+          "certificateFileExtension": "crt"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "state/pki/internal-ca.crt"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/certificate/payments-server",
+      "type": "cryptographic-asset",
+      "name": "payments.internal.harborledger.example",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=payments.internal.harborledger.example,O=Harbor Ledger (test)",
+          "issuerName": "CN=Harbor Ledger Internal CA,O=Harbor Ledger (test)",
+          "notValidBefore": "2026-12-03T17:06:05Z",
+          "notValidAfter": "2027-03-03T17:11:05Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha256withrsaencryption",
+          "subjectPublicKeyRef": "crypto/key/payments-server-public-key",
+          "certificateFormat": "X.509",
+          "certificateFileExtension": "crt"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "state/pki/payments-server.crt"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/key/api-ca-public-key",
+      "type": "cryptographic-asset",
+      "name": "EC secp256r1 public key (api-ca.crt)",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256,
+          "format": "PEM"
+        }
+      }
+    },
+    {
+      "bom-ref": "crypto/key/api-client-public-key",
+      "type": "cryptographic-asset",
+      "name": "RSA-2048 public key (api-client.crt)",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "format": "PEM"
+        }
+      }
+    },
+    {
+      "bom-ref": "crypto/key/api-server-public-key",
+      "type": "cryptographic-asset",
+      "name": "EC secp256r1 public key (api-server.crt)",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256,
+          "format": "PEM"
+        }
+      }
+    },
+    {
+      "bom-ref": "crypto/key/ec-secp256r1",
+      "type": "cryptographic-asset",
+      "name": "EC SECP256R1",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "size": 256
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 41,
+            "additionalContext": "semgrep rule pyca-ec-key"
+          },
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 61,
+            "additionalContext": "semgrep rule pyca-ec-key"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/key/internal-ca-public-key",
+      "type": "cryptographic-asset",
+      "name": "RSA-2048 public key (internal-ca.crt)",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "format": "PEM"
+        }
+      }
+    },
+    {
+      "bom-ref": "crypto/key/payments-server-public-key",
+      "type": "cryptographic-asset",
+      "name": "RSA-2048 public key (payments-server.crt)",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "format": "PEM"
+        }
+      }
+    },
+    {
+      "bom-ref": "crypto/key/random-secret",
+      "type": "cryptographic-asset",
+      "name": "Random secret",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "secret-key"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 233,
+            "additionalContext": "semgrep rule stdlib-random-secret"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/key/rsa-2048",
+      "type": "cryptographic-asset",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "size": 2048
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 46,
+            "additionalContext": "semgrep rule pyca-rsa-key"
+          },
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 76,
+            "additionalContext": "semgrep rule pyca-rsa-key"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/key/rsa-3072",
+      "type": "cryptographic-asset",
+      "name": "RSA-3072",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "size": 3072
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/pki.py",
+            "line": 66,
+            "additionalContext": "semgrep rule pyca-rsa-key"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/key/ssh-ed25519-key",
+      "type": "cryptographic-asset",
+      "name": "SSH ed25519 key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "size": 256
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "scripts/ssh-demo.sh",
+            "line": 12,
+            "additionalContext": "semgrep rule ssh-keygen-type"
+          },
+          {
+            "location": "scripts/ssh-demo.sh",
+            "line": 13,
+            "additionalContext": "semgrep rule ssh-keygen-type"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "crypto/manual/database-disk-encryption-provider-managed",
+      "type": "cryptographic-asset",
+      "name": "Database disk encryption (provider-managed)",
+      "description": "The cloud provider encrypts the database disk with AES-256. Mode and key rotation: to confirm with the provider.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "properties": [
+        {
+          "name": "harbor:source",
+          "value": "manual (no scanner sees it)"
+        },
+        {
+          "name": "harbor:where",
+          "value": "cloud provider, database service"
+        },
+        {
+          "name": "harbor:owner",
+          "value": "Cloud provider"
+        },
+        {
+          "name": "harbor:status",
+          "value": "to confirm"
+        }
+      ]
+    },
+    {
+      "bom-ref": "crypto/manual/log-shipping-tls-api-to-log-store",
+      "type": "cryptographic-asset",
+      "name": "Log shipping TLS (API to log store)",
+      "description": "Log shipping from the API to the log store. Version, groups and certificates: to confirm.",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls"
+        }
+      },
+      "properties": [
+        {
+          "name": "harbor:source",
+          "value": "manual (no scanner sees it)"
+        },
+        {
+          "name": "harbor:where",
+          "value": "log shipping agent configuration, platform team"
+        },
+        {
+          "name": "harbor:owner",
+          "value": "Platform team"
+        },
+        {
+          "name": "harbor:status",
+          "value": "to confirm"
+        }
+      ]
+    },
+    {
+      "bom-ref": "crypto/protocol/tls",
+      "type": "cryptographic-asset",
+      "name": "TLS",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "cipherSuites": [
+            {
+              "name": "TLS_CHACHA20_POLY1305_SHA256",
+              "identifiers": [
+                "0x13",
+                "0x03"
+              ],
+              "tlsGroups": [
+                "X25519MLKEM768",
+                "x25519"
+              ]
+            },
+            {
+              "name": "TLS_AES_256_GCM_SHA384",
+              "identifiers": [
+                "0x13",
+                "0x02"
+              ],
+              "tlsGroups": [
+                "X25519MLKEM768",
+                "x25519"
+              ]
+            },
+            {
+              "name": "TLS_AES_128_GCM_SHA256",
+              "identifiers": [
+                "0x13",
+                "0x01"
+              ],
+              "tlsGroups": [
+                "X25519MLKEM768",
+                "x25519"
+              ]
+            }
+          ],
+          "cryptoRefArray": [
+            "crypto/algorithm/x25519mlkem768",
+            "crypto/algorithm/x25519"
+          ]
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/harbor_ledger/tls.py",
+            "line": 30,
+            "additionalContext": "semgrep rule stdlib-tls-context"
+          },
+          {
+            "location": "https://api.harborledger.example:8443",
+            "additionalContext": "sslyze, testssl.sh"
+          },
+          {
+            "location": "https://payments.internal.harborledger.example:9443",
+            "additionalContext": "sslyze, testssl.sh"
+          }
+        ]
+      }
+    },
+    {
+      "bom-ref": "pkg:generic/openssl@3.5.10",
+      "type": "library",
+      "name": "OpenSSL",
+      "version": "3.5.10",
+      "purl": "pkg:generic/openssl@3.5.10",
+      "description": "Used by Python's ssl and hashlib modules (Harbor Ledger's TLS), curl and OpenSSH"
+    },
+    {
+      "bom-ref": "pkg:pypi/cryptography@51.0.0",
+      "type": "library",
+      "name": "cryptography",
+      "version": "51.0.0",
+      "purl": "pkg:pypi/cryptography@51.0.0",
+      "properties": [
+        {
+          "name": "harbor:bundles",
+          "value": "OpenSSL 4.1.1"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "harbor-ledger",
+      "dependsOn": [
+        "pkg:generic/openssl@3.5.10",
+        "pkg:pypi/cryptography@51.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/cryptography@51.0.0",
+      "provides": [
+        "crypto/algorithm/aes-gcm",
+        "crypto/algorithm/aes-kw",
+        "crypto/algorithm/ecdsa-sha256",
+        "crypto/algorithm/ecdsa-with-sha256",
+        "crypto/algorithm/hkdf-sha256",
+        "crypto/algorithm/ml-dsa-65",
+        "crypto/algorithm/ml-kem-768",
+        "crypto/algorithm/rsa-oaep",
+        "crypto/algorithm/rsa-pss",
+        "crypto/algorithm/sha256withrsaencryption"
+      ]
+    },
+    {
+      "ref": "pkg:generic/openssl@3.5.10",
+      "provides": [
+        "crypto/algorithm/hmac-sha256",
+        "crypto/algorithm/sha-256",
+        "crypto/algorithm/x25519",
+        "crypto/algorithm/x25519mlkem768"
+      ]
+    }
+  ]
+}

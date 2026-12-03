@@ -13,6 +13,14 @@ where = "log shipping agent configuration, platform team"
 owner = "Platform team"
 status = "to confirm"
 
-# Exercise 10, part C: add the database disk encryption here (inventory row 11):
-# AES with a 256-bit key, managed by the cloud provider. Use asset_type = "algorithm", primitive = "block-cipher",
-# algorithmFamily = "AES", parameterSetIdentifier = "256", and a name that contains "database disk".
+# Exercise 10, part C (solution): the database disk encryption, inventory row 11.
+[[asset]]
+name = "Database disk encryption (provider-managed)"
+asset_type = "algorithm"
+primitive = "block-cipher"
+algorithmFamily = "AES"
+parameterSetIdentifier = "256"
+description = "The cloud provider encrypts the database disk with AES-256. Mode and key rotation: to confirm with the provider."
+where = "cloud provider, database service"
+owner = "Cloud provider"
+status = "to confirm"

@@ -1,8 +1,10 @@
 # Exercise 10, part A. Fill in each answer from the output of make lab-10.2 and make lab-10.3.
 # Use the names exactly as the tools print them.
 
-api_key_exchange_groups = []        # e.g. ["secp256r1"]
-payments_certificate_key = ""       # e.g. "RSAPublicKey 1024-bit"
-cryptography_bundled_openssl = ""   # e.g. "3.0.0"
-theia_found_nothing_in = []         # e.g. ["pki/example.crt"]
-webhook_hmac_line = ""              # e.g. "src/harbor_ledger/example.py:12"
+api_key_exchange_groups = ["X25519MLKEM768", "x25519"]
+payments_certificate_key = "RSAPublicKey 2048-bit"
+cryptography_bundled_openssl = "4.1.1"
+theia_found_nothing_in = ["keys/backup-wrap-mlkem768.key", "keys/backup-wrap-mlkem768.pub", "keys/backup-wrap-rsa2048.pub",
+                          "keys/jwt-es256.pub", "keys/jwt-mldsa65.key", "keys/jwt-mldsa65.pub", "keys/release-mldsa65.key",
+                          "keys/release-mldsa65.pub", "keys/release-rsa3072.pub", "keys/webhook-tidewater.secret"]
+webhook_hmac_line = "src/harbor_ledger/webhooks.py:39"

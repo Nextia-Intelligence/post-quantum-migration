@@ -1,10 +1,22 @@
-# Exercise 10, part B: your own Semgrep rules (exercises/s10.md).
-#
-# crypto.yml does not find two things. Write one rule for each:
-#   1. id: hmac-use   language python   every hmac.new(...) call (partner webhooks)
-#   2. id: jwt-algs   language python   the JWT_ALG and ACCEPTED_ALGS assignments in src/harbor_ledger/tokens.py
-# Start each message with the asset name, a colon and a space, e.g. "HMAC-SHA256: ...", and add metadata.cbom like
-# the rules in crypto.yml, so that make lab-10.4 puts them in the CBOM (asset: none for jwt-algs is fine).
-# Test: make lab-10.2. Check: make check-s10.
+# Exercise 10, part B: your own Semgrep rules (exercises/s10.md). Solution.
 
-rules: []
+rules:
+  - id: hmac-use
+    languages: [python]
+    severity: INFO
+    message: "HMAC-SHA256: keyed MAC with a shared secret (symmetric, fine against a quantum computer)"
+    pattern: hmac.new($KEY, $MSG, $HASH)
+    metadata:
+      cbom: {asset: algorithm, primitive: mac, family: HMAC, functions: [tag, verify]}
+
+  - id: jwt-algs
+    languages: [python]
+    severity: WARNING
+    message: "JWT algorithms $VALUE: the token algorithm setting $NAME (look for legacy algorithms still accepted)"
+    patterns:
+      - pattern: $NAME = $VALUE
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: ^(JWT_ALG|ACCEPTED_ALGS)$
+    metadata:
+      cbom: {asset: none}
