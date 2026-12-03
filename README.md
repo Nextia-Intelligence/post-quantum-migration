@@ -67,6 +67,7 @@ ssh/              admin SSH server and client settings
 scripts/          what the make targets run
 labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
 labs/s03/         lab 3.6 (tls-handshake) and lab 3.7 (crypto-basics)
+labs/s05/         lab 5.9 (sizes and speed)
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -80,6 +81,7 @@ for you, the solution is on `sNN-solution`.
 |---|---|---|
 | `s00` | Welcome | the lab image and Harbor Ledger, before the migration |
 | `s03` | How modern cryptography works | lab 3.6 (read a TLS 1.3 handshake), lab 3.7 (encrypt, hash, sign, verify), exercise 3 |
+| `s05` | The new algorithms | lab 5.9 (sizes and speed of classical and post-quantum algorithms) |
 
 ## Labs
 
@@ -87,6 +89,7 @@ for you, the solution is on `sNN-solution`.
 |---|---|---|
 | 3.6 | `make lab-3.6` | records one HTTPS request to Harbor Ledger and prints the TLS 1.3 handshake message by message; the capture and key log are in `state/captures/` for Wireshark |
 | 3.7 | `make lab-3.7` | the OpenSSL command line (hash, HMAC, AES, ECDSA, Ed25519, certificates), then your Python code |
+| 5.9 | `make lab-5.9` | public key, ciphertext and signature sizes for X25519, ML-KEM-768, ECDSA P-256, Ed25519, ML-DSA-65 and SLH-DSA, then `openssl speed` for each; speeds depend on your machine (`python3 labs/s05/sizes_speed.py --seconds 3` for steadier numbers) |
 
 Exercise 3 is in `exercises/s03.md`. Check your work with `make check-s03`.
 
