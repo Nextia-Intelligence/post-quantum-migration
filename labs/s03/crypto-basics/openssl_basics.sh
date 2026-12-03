@@ -30,7 +30,7 @@ section "3. Symmetric encryption: AES-256 with a random key and IV"
 IV=$(openssl rand -hex 16)
 run openssl enc -aes-256-ctr -K "$KEY" -iv "$IV" -in invoice.json -out invoice.ctr
 echo "ciphertext: $(wc -c < invoice.ctr | tr -d ' ') bytes (same length as the plaintext: CTR is a stream mode)"
-echo "Common mistake: encryption without authentication. Flip one bit of the ciphertext and decrypt:"
+echo "Common mistake: encryption without authentication. Change one byte of the ciphertext and decrypt:"
 python3 - <<'PY'
 data = bytearray(open("invoice.ctr", "rb").read())
 pos = open("invoice.json", "rb").read().index(b"4820")
