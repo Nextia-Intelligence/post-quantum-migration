@@ -1,0 +1,7 @@
+# Exercise 9, part A. Fill in each answer from the output of make lab-9.8.
+
+edge_group = ""                      # the group a modern client gets at the proxy, port 8444
+backend_group = ""                   # the group on the hop from nginx to Harbor Ledger's API, port 8443
+older_client_group = ""              # the group the client that offers only X25519 gets at the edge
+captured_codepoint = ""              # the code point of the hybrid group in section 6, e.g. "0x0000"
+no_client_certificate_status = 0     # the HTTP status nginx returns on port 9444 without a client certificate

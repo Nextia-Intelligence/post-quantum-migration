@@ -23,6 +23,20 @@ Re-check before recording a lecture and before each release of this repository.
 Debian packages (tshark, tcpdump, curl) come from Debian's trixie archive at build time, so a later build can get
 a newer patch release. The versions that matter for the course (OpenSSL, OpenSSH, Python, cryptography) are pinned.
 
+## Images pulled by the section 9 labs (not in the lab image)
+
+`make lab-9.6` and `make lab-9.8` run on your machine and start these official images next to the lab image. Each is
+pinned by digest in the script that uses it, so everyone gets the same bytes.
+
+| Image | Digest | Used by | What we checked (2026-12-03) |
+|---|---|---|---|
+| `nginx:1.31.10-alpine` | `sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae` | lab 9.8 (the proxy), lab 9.6 | `nginx -V`: nginx/1.31.10, "built with OpenSSL 3.5.9 29 Sep 2026"; Alpine package `libssl3-3.5.9-r1`. About 28 MB. [Docker Hub `nginx`](https://hub.docker.com/_/nginx); nginx 1.31.10 released 2026-11-23 ([nginx.org](https://nginx.org/)) |
+| `python:3.12-slim-bookworm` | `sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64` | lab 9.6 | Debian 12: Python's `ssl` module on OpenSSL 3.0.22, no ML-KEM groups. About 45 MB |
+| `python:3.12-slim-trixie` | `sha256:5b5fe805…c15016` (the lab image's base, already on your machine) | lab 9.6 | Debian 13: OpenSSL 3.5.9 (`libssl3t64 3.5.9-1~deb13u1`), X25519MLKEM768 offered first |
+
+A newer tag of these images can have a newer OpenSSL patch release; the scripts keep the digests above until we
+re-check them.
+
 ## Two OpenSSL libraries in the image, on purpose
 
 - The `openssl` command, Python's `ssl` module (Harbor Ledger's TLS servers), curl and OpenSSH all use
