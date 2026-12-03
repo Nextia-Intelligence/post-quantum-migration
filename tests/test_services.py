@@ -60,9 +60,38 @@ def test_payments_accepts_the_api_client_certificate(running):
     assert services.fetch_payment("INV-2042", port=running[1])["status"] == "open"
 
 
-def test_client_that_only_offers_p256_cannot_connect(running):
-    # The API pins X25519. A client offering only P-256 fails the handshake.
+def group_of(port, ctx, hostname=pki.API_HOST):
+    raw = socket.create_connection(("127.0.0.1", port), timeout=5)
+    with ctx.wrap_socket(raw, server_hostname=hostname) as s:
+        return tls.negotiated_group(s)
+
+
+def test_api_negotiates_the_hybrid_group(running):
+    # Section 8: X25519MLKEM768 first (Harbor Ledger's own client, and OpenSSL 3.5's default client).
+    assert tls.KEY_EXCHANGE_GROUPS == "X25519MLKEM768:X25519"
+    assert group_of(running[0], tls.api_client()) == "X25519MLKEM768"
+    default = ssl.create_default_context(cafile=str(pki.paths().api_ca_cert))
+    assert group_of(running[0], default) == "X25519MLKEM768"
+
+
+def test_payments_mtls_uses_the_hybrid_group(running):
+    assert group_of(running[1], tls.payments_client(), pki.PAYMENTS_HOST) == "X25519MLKEM768"
+
+
+def test_client_that_only_offers_x25519_still_connects(running):
     ctx = tls.api_client()
-    ctx.set_ecdh_curve("prime256v1")
+    tls.set_groups(ctx, "X25519")
+    assert group_of(running[0], ctx) == "x25519"
+
+
+def test_client_that_only_offers_p256_cannot_connect(running):
+    # The API accepts X25519MLKEM768 and X25519 only. A client offering only P-256 fails the handshake.
+    ctx = tls.api_client()
+    tls.set_groups(ctx, "P-256")
     with pytest.raises(ssl.SSLError):
         get(running[0], "/health", ctx, pki.API_HOST)
+
+
+def test_set_groups_rejects_an_unknown_group():
+    with pytest.raises(ValueError):
+        tls.set_groups(tls.api_client(), "X25519MLKEM999")

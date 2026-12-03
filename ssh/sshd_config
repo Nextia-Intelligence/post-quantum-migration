@@ -7,8 +7,8 @@ ListenAddress 127.0.0.1
 HostKey /tmp/harbor-ssh/ssh_host_ed25519_key
 PidFile /tmp/harbor-ssh/sshd.pid
 
-# CRYPTO: SSH key exchange (pinned, as in many hardening guides written before 2025)
-KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org
+# CRYPTO: SSH key exchange: no KexAlgorithms line, so OpenSSH's default applies. Since OpenSSH 10.0 that is the
+# hybrid post-quantum mlkem768x25519-sha256 first. (Before section 8 a pin to curve25519-sha256 turned it off.)
 # CRYPTO: SSH host key algorithm
 HostKeyAlgorithms ssh-ed25519
 # CRYPTO: SSH user key algorithm

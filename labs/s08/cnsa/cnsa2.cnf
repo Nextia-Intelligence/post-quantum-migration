@@ -1,0 +1,26 @@
+# Lab 8.6: a CNSA 2.0-style TLS profile, as an OpenSSL configuration.
+#
+# The lab loads this file with OPENSSL_CONF, so every TLS context the test server creates gets these settings.
+# The lines in [tls_profile] are OpenSSL "SSL_CONF" commands: the same lines work in nginx
+# (ssl_conf_command Groups ...;) and Apache httpd (SSLOpenSSLConfCmd Groups ...).
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_module
+
+[ssl_module]
+system_default = tls_profile
+
+[tls_profile]
+# TODO (exercise 8, part B): these are web-profile settings. Turn them into a CNSA 2.0-style profile:
+#   TLS 1.3 only; the CNSA cipher suite only; ML-KEM-1024 key exchange only (pure, then the RFC 10024 hybrid
+#   with P-384); no X25519, P-256 or ML-KEM-768. Run `make lab-8.6` until every check says PASS.
+# CRYPTO: TLS protocol versions
+MinProtocol = TLSv1.2
+MaxProtocol = TLSv1.3
+# CRYPTO: TLS 1.3 cipher suites
+Ciphersuites = TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256
+# CRYPTO: TLS key-exchange groups
+Groups = X25519MLKEM768:X25519:secp256r1:secp384r1
+# CRYPTO: TLS signature algorithms (the test certificate is ECDSA P-384)
+SignatureAlgorithms = mldsa87:ecdsa_secp384r1_sha384:ecdsa_secp256r1_sha256:ed25519

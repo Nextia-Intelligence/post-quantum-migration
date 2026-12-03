@@ -42,13 +42,13 @@ keys, captures and backups go to `state/` (not in Git; `make clean` deletes it).
 
 | Part | Cryptography today | Where |
 |---|---|---|
-| Public API (HTTPS) | TLS 1.3, X25519 key exchange, ECDSA P-256 certificate | `src/harbor_ledger/tls.py`, `pki.py` |
+| Public API (HTTPS) | TLS 1.3, hybrid X25519MLKEM768 key exchange (X25519 fallback) since section 8, ECDSA P-256 certificate | `src/harbor_ledger/tls.py`, `pki.py` |
 | Service to service | mTLS to the payments service, RSA-2048 certificates | `tls.py`, `pki.py`, `services.py` |
 | Session tokens | JWT signed with ES256 (ECDSA P-256) | `tokens.py` |
 | Release signing | RSA-3072, PSS, SHA-256 | `releases.py` |
 | Backups | AES-128-GCM, data key wrapped with RSA-2048 OAEP | `backups.py` |
 | Partner webhooks | HMAC-SHA256 | `webhooks.py` |
-| Admin access | SSH, ed25519 keys, curve25519-sha256 key exchange | `ssh/sshd_config`, `ssh/ssh_config` |
+| Admin access | SSH, ed25519 keys, OpenSSH's default mlkem768x25519-sha256 key exchange since section 8 | `ssh/sshd_config`, `ssh/ssh_config` |
 
 Every cryptographic choice is marked with a `CRYPTO:` comment: `grep -rn "CRYPTO:" src ssh`.
 
@@ -68,6 +68,7 @@ scripts/          what the make targets run
 labs/smoke/       ML-KEM and ML-DSA smoke checks (make smoke)
 labs/s03/         lab 3.6 (tls-handshake) and lab 3.7 (crypto-basics)
 labs/s05/         lab 5.9 (sizes and speed)
+labs/s08/         labs 8.1 to 8.6 (hybrid TLS, post-quantum SSH, a CNSA 2.0-style profile)
 exercises/        one task per section, with checks
 tests/            the tests
 ```
@@ -82,6 +83,7 @@ for you, the solution is on `sNN-solution`.
 | `s00` | Welcome | the lab image and Harbor Ledger, before the migration |
 | `s03` | How modern cryptography works | lab 3.6 (read a TLS 1.3 handshake), lab 3.7 (encrypt, hash, sign, verify), exercise 3 |
 | `s05` | The new algorithms | lab 5.9 (sizes and speed of classical and post-quantum algorithms) |
+| `s08` | Post-quantum on the wire | hybrid TLS (X25519MLKEM768) for the API and mTLS, OpenSSH's post-quantum default for admin SSH, labs 8.1 to 8.6, exercise 8 |
 
 ## Labs
 
@@ -90,10 +92,18 @@ for you, the solution is on `sNN-solution`.
 | 3.6 | `make lab-3.6` | records one HTTPS request to Harbor Ledger and prints the TLS 1.3 handshake message by message; the capture and key log are in `state/captures/` for Wireshark |
 | 3.7 | `make lab-3.7` | the OpenSSL command line (hash, HMAC, AES, ECDSA, Ed25519, certificates), then your Python code |
 | 5.9 | `make lab-5.9` | public key, ciphertext and signature sizes for X25519, ML-KEM-768, ECDSA P-256, Ed25519, ML-DSA-65 and SLH-DSA, then `openssl speed` for each; speeds depend on your machine (`python3 labs/s05/sizes_speed.py --seconds 3` for steadier numbers) |
+| 8.1 | `make lab-8.1` | the group each client negotiates with Harbor Ledger, the X25519 fallback, and the HelloRetryRequest a pinned server causes |
+| 8.2 | `make lab-8.2` | captures the hybrid handshake and reads it like lab 3.6; key share sizes compared |
+| 8.3 | `make lab-8.3` | the group two public sites negotiate with a modern client; `make lab-8.3 HOSTS="your.domain"` for yours (needs internet) |
+| 8.4 | `make lab-8.4` | Client Hello sizes with and without hybrid key shares, segments at MTU 1500, and the split Client Hello test |
+| 8.5 | `make lab-8.5` | sshd's key exchange list, and ssh-mldsa44-ed25519 host and user keys on a second sshd |
+| 8.6 | `make lab-8.6` | a test server with the CNSA 2.0-style profile in `labs/s08/cnsa/cnsa2.cnf`, and 11 checks |
 
 At tag s03, `make lab-3.7` stops after the OpenSSL part with "Not done yet" and `make: *** [lab-3.7] Error 1`. That is expected: the Python part waits for your code (exercises/s03.md). At s03-solution it runs to the end.
 
 Exercise 3 is in `exercises/s03.md`. Check your work with `make check-s03`.
+
+Exercise 8 is in `exercises/s08.md`. Check your work with `make check-s08`. At tag s08, `make lab-8.6` reports failing checks until you finish part B; that is expected.
 
 ## Without Docker (best effort)
 
